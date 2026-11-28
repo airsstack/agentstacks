@@ -247,8 +247,11 @@ cmd_ship() {
     for crate in $crates; do
       version=$(manifest_version "$(manifest_of "$crate")")
       "$CARGO_BIN" publish -p "$crate" || fail "cargo publish -p $crate $version failed"
-      url="${REGISTRY_API}/crates/$crate/$version/download"
-      code=$("$CURL_BIN" -s -o /dev/null -w '%{http_code}' "$url")
+      # The version API answers 200 with a stable JSON body. The /download
+      # URL 302-redirects to the CDN (and the API 403s clients with no
+      # user-agent), so checking either without -L/-A fails on a live crate.
+      url="${REGISTRY_API}/crates/$crate/$version"
+      code=$("$CURL_BIN" -s -A 'agentstacks-release-check' -o /dev/null -w '%{http_code}' "$url")
       case "$code" in
         200) ;;
         *) fail "$crate $version not visible on crates.io yet (HTTP $code); re-run ship after it settles" ;;
@@ -281,6 +284,15 @@ exit 0
 STUB
   cat > "$fix/bin/curl" <<STUB
 #!/bin/sh
+echo "stub-curl \$*" >> "$fix/curl.log"
+# Mimic crates.io: a /download URL 302-redirects to the CDN, while the
+# version API answers 200. A check against /download without -L fails, so a
+# script that still checks /download fails this self-test.
+for a in "\$@"; do
+  case "\$a" in
+    */download) printf '302'; exit 0 ;;
+  esac
+done
 printf '200'
 STUB
   cat > "$fix/bin/cargo" <<STUB
@@ -335,6 +347,14 @@ TOML
     && echo "ok: cli tag" || { echo "FAIL: cli tag"; fails=$((fails + 1)); }
   grep -q "stub-cargo publish" "$fix/cargo.log" \
     && echo "ok: cargo publish called" || { echo "FAIL: cargo publish called"; fails=$((fails + 1)); }
+  grep -q "/crates/agentstacks/1.3.0" "$fix/curl.log" \
+    && echo "ok: index check hits version API" || { echo "FAIL: index check hits version API"; fails=$((fails + 1)); }
+  if grep -q "/download" "$fix/curl.log"; then
+    echo "FAIL: index check uses /download URL"
+    fails=$((fails + 1))
+  else
+    echo "ok: index check avoids /download URL"
+  fi
   grep -q "run watch" "$fix/gh.log" \
     && echo "ok: release workflow watched" || { echo "FAIL: release workflow watched"; fails=$((fails + 1)); }
   if PUBLISH=0 GH_BIN=gh CURL_BIN=curl CARGO_BIN=cargo \
