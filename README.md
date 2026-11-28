@@ -3,8 +3,10 @@
 **Set up any agentic coding tool from one CLI: write the content once, and agentstacks renders it in
 each tool's own format.**
 
-> **Status: 1.1.** The CLI, the Claude Code, Muse Code and OpenCode extensions and the five
-> official packs are released. The Muse Code extension is released in `packs-v1.1.0`.
+> **Status: 1.3.** The CLI and the library are on crates.io, and the Claude Code, Muse
+> Code and OpenCode extensions and the five official packs are released — each on its own
+> tag stream (`ext-<name>-v*` for extensions, `packs-<name>-v*` for packs). The old
+> single `packs-v*` bundle tags are frozen.
 > The extension API is `api = 1` and frozen: 1.x changes are
 > additive only
 > ([the stability promise](https://airsstack.github.io/agentstacks/ch06-06-stability.html)). Coming from the claudestacks
@@ -34,8 +36,8 @@ exactly what will change.
 
 | Term | What it is |
 |---|---|
-| **Pack** | *What* the agent gets. A named, versioned bundle of tool-neutral content: skills, agents, commands, hooks (Lua), and rules. No code beyond hooks. |
-| **Tool extension** | *How* one tool gets it. A Lua adapter that turns packs into that tool's artifacts and steps. |
+| **Pack** | *What* the agent gets. A named, versioned bundle of tool-neutral content: skills, agents, commands, hooks (Lua), and rules. No code beyond hooks. Released on its own tag stream (`packs-<name>-v*`). |
+| **Tool extension** | *How* one tool gets it. A Lua adapter that turns packs into that tool's artifacts and steps. Released on its own tag stream (`ext-<name>-v*`). |
 | **Plan** | The list of operations an apply would perform: write, copy or delete a file, require a binary, or skip an item the tool can't support, with the reason. A config file you share with a tool (such as `.claude/settings.json`) is rewritten by its extension, and the plan shows the diff. |
 | **Lock** | `agentstacks.lock`: pinned pack and extension versions plus a hash of every written file, so `doctor` detects drift and `apply` never silently overwrites your edits. |
 
@@ -81,22 +83,22 @@ api = 1
 
 [tools.claude]
 git = "https://github.com/airsstack/agentstacks"
-tag = "packs-v1.1.0"
+tag = "ext-claude-v1.1.0"
 subdir = "extensions/claude"
 
 [packs.core]
 git = "https://github.com/airsstack/agentstacks"
-tag = "packs-v1.1.0"
+tag = "packs-core-v1.0.1"
 subdir = "packs/core"
 
 [packs.guideline-rust]
 git = "https://github.com/airsstack/agentstacks"
-tag = "packs-v1.1.0"
+tag = "packs-guideline-rust-v1.0.0"
 subdir = "packs/guideline-rust"
 
 [packs.sdlc]
 git = "https://github.com/airsstack/agentstacks"
-tag = "packs-v1.1.0"
+tag = "packs-sdlc-v1.1.0"
 subdir = "packs/sdlc"
 ```
 
@@ -106,9 +108,9 @@ A teammate runs `agentstacks apply` and gets the same packs in whichever support
 
 | Tool | Status |
 |---|---|
-| Claude Code | Released (`extensions/claude`, `packs-v1.1.0`) |
-| Muse Code | Released (`extensions/musecode`, `packs-v1.1.0`) |
-| OpenCode | Released (`extensions/opencode`, `packs-v1.1.0`) |
+| Claude Code | Released (`extensions/claude`, `ext-claude-v1.1.0`) |
+| Muse Code | Released (`extensions/musecode`, `ext-musecode-v1.1.0`) |
+| OpenCode | Released (`extensions/opencode`, `ext-opencode-v1.1.0`) |
 | Your own | Write a tool extension against the public API: [Writing a Tool Extension](https://airsstack.github.io/agentstacks/ch06-00-authoring.html) |
 
 There is no plugin marketplace. Every tool is set up through the CLI, in that tool's native
@@ -116,7 +118,9 @@ project configuration.
 
 ## Packs
 
-The five packs come from the claudestacks plugins and are released as `packs-v1.1.0`:
+The five packs come from the claudestacks plugins. Each is released on its own tag
+stream (`packs-<name>-v*`), carrying only its own content, so a pack's number moves if and
+only if that pack changed. The old single `packs-v*` bundle tags are frozen:
 
 | Pack | Contents |
 |---|---|
@@ -190,6 +194,7 @@ dependency rule, where logic lives, and how it is tested.
 M1  claude extension (api = 0) ✓ released (0.1.0); the claudestacks plugins are packs
 M2  opencode extension on the same API ✓ released (packs-v0.2.0)
 M3  freeze api = 1; docs for writing packs and extensions; ext add / ext test ✓ built (1.0)
+M4  per-artifact pack/extension releases; crate release automation ✓ released (1.3.0)
 ```
 
 ## Part of airsstack
