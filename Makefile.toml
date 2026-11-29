@@ -517,15 +517,17 @@ description = "Clone the pinned third-party plugin corpus into target/corpus"
 # what was tested rather than something re-runnable. That is expected; report
 # such a row as unfetchable rather than repinning it silently.
 #
-# The body is a file, not an inline script, so that its malformed-record guard
-# — the one standing between a shifted manifest record and an `rm -rf` of the
-# whole corpus root — can be pinned by an ordinary test. This lane is in
-# neither `dod` nor CI, so a guard reachable only from here is a guard whose
-# removal nothing would notice; `crates/claudevs/tests/fetch.rs` drives
-# the script against its own scratch manifests under `cargo test`. The script
-# takes the manifest and the destination as optional arguments and defaults
-# both to the values this lane wants, which is why none are passed here.
-command = "./scripts/corpus-fetch.sh"
+# The fetch lives in a Lua module, not an inline script, so that its
+# malformed-record guard — the one standing between a shifted manifest record
+# and an `rm -rf` of the whole corpus root — can be pinned by an ordinary
+# test. This lane is in neither `dod` nor CI, so a guard reachable only from
+# here is a guard whose removal nothing would notice;
+# `scripts/release/corpus_test.lua` drives `scripts/release/corpus.lua`
+# against fake IO under `airsl test`. The entry point takes the manifest and
+# the destination as optional arguments and defaults both to the values this
+# lane wants, which is why none are passed here.
+command = "airsl"
+args = ["run", "--policy", "trusted", "scripts/release/corpus.lua"]
 
 [tasks.corpus-check]
 category = "Claudevs"
