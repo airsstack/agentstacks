@@ -2,12 +2,14 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-## Status: 1.1, `api = 1` frozen; core, CLI, the three extensions, packs and claudevs built
+## Status: 1.3, `api = 1` frozen; core, CLI, the three extensions, packs and claudevs built and released
 
 The pack, extension, project and lock formats, plan, apply, doctor, update, the extension host, the
 hook runtime, the CLI commands (`init`, `plan`, `apply`, `doctor`, `update`, `ext add`,
 `ext test`), the claude, musecode and opencode extensions, the five official packs and the claudevs
-crates are built and tested. The musecode extension is released in `packs-v1.1.0`.
+crates are built and tested. The CLI and the library are on crates.io as `agentstacks-cli` 1.3.0.
+Extensions and packs are released each on its own tag stream (`ext-<name>-v*` for extensions,
+`packs-<name>-v*` for packs); the old single `packs-v*` bundle tags are frozen.
 
 ```text
 crates/agentstacks/       library; types · port · app · fs · process · host, all built
@@ -122,7 +124,7 @@ book/                    mdBook, published to airsstack.github.io/agentstacks/ (
 
 Roadmap: **M1** claude extension + the claudestacks plugins converted to packs · **M2** opencode
 extension on the same API · **M3** freeze `api = 1`, authoring docs, `ext add` / `ext test` (built;
-1.0).
+1.0) · per-artifact release streams + 1.3.0 automation (built; 1.3).
 
 ## Porting claudestacks plugins into packs
 
