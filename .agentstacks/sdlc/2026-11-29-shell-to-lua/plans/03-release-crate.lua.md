@@ -1,5 +1,5 @@
 ---
-status: approved
+status: done
 created: 2026-11-29
 depends-on: [02]
 built-on: f8342a312de6
@@ -40,3 +40,13 @@ Delete scripts/release-crate.sh
 ## Proof
 
 Plan-wide: `cargo make lua` green, `cargo make release-crate` green, `sh scripts/release-crate.sh` no longer exists.
+
+## Review findings
+
+- PASS, no blockers (reviewer report `/tmp/shell-to-lua-03-review.md`, scope `a25038c^..85c2d43`): ship flow matches deleted shell `:177-263` step-for-step (20-attempt sleep-3 poll, solo tag pushes, CLI-tag watch gating, PUBLISH=1 split, index check with zero `/download`, re-ship refusal); crate-only caller lines; shell gone.
+- Verified by orchestrator: confined `airsl test scripts/release` 38 passed / 0 failed; `cargo make release-crate` green; no `release-crate.sh` invocations remain.
+- Minor notes (non-blocking, recorded open): semver gate slightly stricter than shell (fails safe; `N.N.N…` versions identical). `opts.publish` test-only key forced by confined `env.set/get` denial; production paths honor env rules. Self-test tally authority: 17 ok + `failures: 0` (handoff said 18/18).
+
+## Deviations
+
+- None. No spec/intent claim contradicted; no `disproves` set.

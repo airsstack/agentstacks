@@ -1,5 +1,5 @@
 ---
-status: approved
+status: done
 created: 2026-11-29
 depends-on: [01]
 built-on: f8342a312de6
@@ -40,3 +40,13 @@ Delete scripts/release-artifact.sh
 ## Proof
 
 Plan-wide: `cargo make lua` green, a dry run against a fixture repo prints `dry run: verified`, `sh scripts/release-artifact.sh` no longer exists.
+
+## Review findings
+
+- PASS, no blockers (reviewer report `/tmp/shell-to-lua-02-review.md`, scope `835db11^..aba24b5`): file sets match tasks 1-2; refusals byte-identical and unit-pinned; dispatch/watch keeps 20-attempt sleep-3 poll with verbatim `headBranch == "main"` filter; self-test 9/9 trusted run; artifact-only caller lines.
+- Verified by orchestrator: confined `airsl test scripts/release` 32 passed / 0 failed; `cargo make lua` green; `scripts/release-artifact.sh` gone with no remaining references; plan-01 gate work committed separately as `9ba9068`.
+- Minor notes (non-blocking, recorded open): shell-vs-Lua version-shape regex diverges only on non-versions (`1x2y3`, `1.2.3abc`, `1.2.`); real `MAJOR.MINOR.PATCH` versions behave identically. Task 2 file list omits `release-artifact.yml` while Change cites it — implementation retargets both correctly. Machine runs airsl 0.3.1, plan cites 0.1.5; all gates observed green on 0.3.1.
+
+## Deviations
+
+- None. No spec/intent claim contradicted; no `disproves` set.

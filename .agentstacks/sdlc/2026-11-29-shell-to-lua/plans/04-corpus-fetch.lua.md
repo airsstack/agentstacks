@@ -1,5 +1,5 @@
 ---
-status: approved
+status: done
 created: 2026-11-29
 depends-on: [03]
 built-on: f8342a312de6
@@ -39,3 +39,13 @@ Delete scripts/corpus-fetch.sh, crates/claudevs/tests/fetch.rs
 ## Proof
 
 Plan-wide: `cargo test -p claudevs` green, `cargo make lua` green, neither `scripts/corpus-fetch.sh` nor `crates/claudevs/tests/fetch.rs` exists.
+
+## Review findings
+
+- PASS, no blockers (reviewer report `/tmp/shell-to-lua-04-review.md`, scope `c421232^..2697075`): all four `fetch.rs` guards map 1:1 to Lua sub-tests plus three extra shell-behavior pins; guard runs before any `rm -rf`; accounting hardcoded at 13; defaults/stale-cleanup/failure-reporting match shell; no network in tests; no Rust source changes; `corpus-check` lane untouched; both files gone.
+- Verified by orchestrator: `cargo test -p claudevs` 316 passed / 0 failed; `--test fetch` correctly errors (target gone); confined `airsl test scripts/release` 39 passed / 0 failed; no functional references to retired paths (only provenance comments in Lua files + chain history).
+- Minor notes (non-blocking, recorded open): extra-arg usage stricter than shell (exit 2 vs ignored); `git_setup` failures raise Lua error instead of exit 1 (same net nonzero); cache-hit compare trims trailing whitespace vs shell newline-only strip (equivalent on real output); proof wording kept as "both files absent + both suites green" since provenance comments intentionally name old paths.
+
+## Deviations
+
+- None. No spec/intent claim contradicted; no `disproves` set.
