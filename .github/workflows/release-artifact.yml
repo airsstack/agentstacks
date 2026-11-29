@@ -2,7 +2,7 @@ name: Release artifact
 
 # Mints one per-artifact release tag after verifying the manifest, the
 # changelog, and the release gate. Triggered by hand or by
-# scripts/release-artifact.sh, one artifact at a time: GitHub creates no
+# scripts/release/release-artifact.lua, one artifact at a time: GitHub creates no
 # event when more than three tags are pushed at once, so batch pushes would
 # go silent.
 on:

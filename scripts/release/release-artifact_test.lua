@@ -178,8 +178,113 @@ local function artifact_preflight_parity()
   assert(not has_tag(dir, "packs-core-v1.0.1"), "dry run minted a tag")
 end
 
+--- Dispatch/watch parity against stub `gh` harnesses: dispatch refuses when
+--- the binary is missing, a failed dispatch stops before any watch, and a
+--- successful dispatch resolves the run id and watches it. Unit-level: the
+--- `gh` side is an injected Lua `run` harness (the confined gate grants only
+--- `git`), except the refusal case, which resolves the real PATH and spawns
+--- nothing. No network in any case.
+local function artifact_self_test_parity()
+  -- (a) dispatch refuses when gh is missing, before spawning anything.
+  local got = release_artifact.dispatch("core", "1.0.1", { gh_bin = "no-such-gh-xyz" })
+  assert(got.ok == false, "missing gh passed dispatch")
+  assert(
+    got.message == "release-artifact: gh not found on PATH (install it to trigger the workflow)",
+    "gh refusal mismatch: " .. tostring(got.message)
+  )
+  -- (b) a failed dispatch stops before watching: exactly one spawn, the
+  -- workflow dispatch itself; no `run list`, no `run watch`.
+  local dir = seed_core_101()
+  local calls = {}
+  local function failing(argv)
+    calls[#calls + 1] = table.concat(argv, " ")
+    return { status = 1, stdout = "", stderr = "boom" }
+  end
+  got = release_artifact.release(dir, "core", "1.0.1", {
+    dry_run = false,
+    airsl_bin = "git",
+    gh_bin = "gh-stub",
+    run = failing,
+  })
+  assert(got.ok == false, "failed dispatch passed release")
+  assert(
+    got.message == "release-artifact: gh workflow run failed",
+    "failed-dispatch refusal mismatch: " .. tostring(got.message)
+  )
+  assert(#calls == 1, "failed dispatch spawned " .. tostring(#calls) .. " commands, want exactly the dispatch")
+  assert(calls[1]:find("workflow run", 1, true) ~= nil, "dispatch not logged: " .. tostring(calls[1]))
+  assert(
+    calls[1]:find("release-artifact.yml --ref main -f artifact=core -f version=1.0.1", 1, true) ~= nil,
+    "dispatch argv mismatch: " .. tostring(calls[1])
+  )
+  assert(not has_tag(dir, "packs-core-v1.0.1"), "failed dispatch minted a tag")
+  -- (c) a successful dispatch resolves the run id and watches it. The
+  -- harness returns the same future-dated `runs` row the shell self-test
+  -- stub feeds through `--jq`; the id comes back out of the JSON in Lua.
+  dir = seed_core_101()
+  calls = {}
+  local started_at = "2026-01-01T00:00:00Z"
+  local function faithful(argv)
+    calls[#calls + 1] = table.concat(argv, " ")
+    if argv[1] == "sleep" then
+      return { status = 0, stdout = "", stderr = "" }
+    end
+    if argv[2] == "workflow" and argv[3] == "run" then
+      return { status = 0, stdout = "", stderr = "" }
+    end
+    if argv[2] == "run" and argv[3] == "list" then
+      return {
+        status = 0,
+        stdout = '[{"createdAt":"2999-01-01T00:00:00Z","databaseId":123,"headBranch":"main"}]',
+        stderr = "",
+      }
+    end
+    if argv[2] == "run" and argv[3] == "watch" then
+      assert(argv[4] == "123", "watch got id " .. tostring(argv[4]))
+      return { status = 0, stdout = "", stderr = "" }
+    end
+    error("unexpected gh call: " .. table.concat(argv, " "), 0)
+  end
+  got = release_artifact.release(dir, "core", "1.0.1", {
+    dry_run = false,
+    airsl_bin = "git",
+    gh_bin = "gh-stub",
+    run = faithful,
+    started_at = started_at,
+  })
+  assert(got.ok == true, "watch path failed: " .. tostring(got.message))
+  assert(got.message == "", "watch path message mismatch: " .. tostring(got.message))
+  assert(
+    got.out[#got.out] == "release-artifact: watching run 123",
+    "watching-run note mismatch: " .. tostring(got.out[#got.out])
+  )
+  local want_jq = '[.[] | select(.headBranch == "main" and .createdAt >= "'
+    .. started_at
+    .. '")] | first | .databaseId // empty'
+  local seen_jq = false
+  local seen_watch = false
+  local sleeps = 0
+  for _, call in ipairs(calls) do
+    if call:find(want_jq, 1, true) ~= nil then
+      seen_jq = true
+    end
+    if call:find("run watch 123", 1, true) ~= nil then
+      seen_watch = true
+    end
+    if call == "sleep 3" then
+      sleeps = sleeps + 1
+    end
+  end
+  assert(seen_jq, "--jq filter not passed verbatim; calls:\n" .. table.concat(calls, "\n"))
+  assert(seen_watch, "run watch 123 not logged; calls:\n" .. table.concat(calls, "\n"))
+  assert(sleeps == 1, "want exactly one sleep before the first hit, got " .. tostring(sleeps))
+  assert(git(dir, "status", "--porcelain") == "", "watch path dirtied the tree")
+  assert(not has_tag(dir, "packs-core-v1.0.1"), "watch path minted a tag")
+end
+
 return {
   manifest_changelog_tag_shapes = manifest_changelog_tag_shapes,
   refuses_missing_airsl_bin = refuses_missing_airsl_bin,
   artifact_preflight_parity = artifact_preflight_parity,
+  artifact_self_test_parity = artifact_self_test_parity,
 }

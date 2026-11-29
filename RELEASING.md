@@ -54,7 +54,7 @@ only by its own `claudevs-v*` and `claudevs-cli-v*` tags.
    wrapper, which preflights everything locally before triggering the workflow:
 
    ```sh
-   sh scripts/release-artifact.sh <artifact> <version>   # dry run first with --dry-run
+   airsl run --policy trusted scripts/release/release-artifact.lua <artifact> <version>   # dry run first with --dry-run
    ```
 
    It checks the tree is clean, the manifest declares `<version>`, the changelog names it, the
@@ -122,7 +122,7 @@ only by its own `claudevs-v*` and `claudevs-cli-v*` tags.
 The workflows, the installers and `dist-workspace.toml` need no change for a release: the release
 workflow starts on `agentstacks-cli-v*` and `claudevs-cli-v*` tags, artifact tags and `packs-v*`
 tags start none, and the installer looks up `"tag_name": "<app>-v<x.y.z>"`. The
-`release-artifact` workflow starts only by hand (or through `scripts/release-artifact.sh`),
+`release-artifact` workflow starts only by hand (or through `scripts/release/release-artifact.lua`),
 one artifact at a time.
 
 ## The 0.1.0 release

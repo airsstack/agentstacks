@@ -1,6 +1,5 @@
--- Release one artifact stream: local preflight, ported from
--- `scripts/release-artifact.sh` (Task 1: refusal-first preflight only; the
--- workflow dispatch and run-watch flow lands in Task 2).
+-- Release one artifact stream: local preflight, workflow dispatch and
+-- run-watch, ported from `scripts/release-artifact.sh`.
 --
 -- `manifest_for`/`changelog_for`/`tag_for` are pure path mappings with no
 -- subprocess, mirroring the shell `manifest_for`/`changelog_for` cases plus
@@ -135,10 +134,11 @@ end
 
 --- The preflight verdict over one live repo. Returns a result table:
 --- `ok` is false for a refusal (message goes to stderr, exit 1) and true
---- otherwise (message goes to stdout; empty until Task 2 plugs dispatch
---- into the non-dry-run path). `out` holds stdout note lines (suggestion),
---- `err` stderr note lines (dry-run note, offline warning), each already
---- carrying its `release-artifact: ` prefix, in shell print order.
+--- otherwise (message goes to stdout; empty on the non-dry-run path, where
+--- `release` plugs dispatch and watch in). `out` holds stdout note lines
+--- (suggestion), `err` stderr note lines (dry-run note, offline warning),
+--- each already carrying its `release-artifact: ` prefix, in shell print
+--- order.
 ---@param repo string working-tree directory
 ---@param artifact string artifact name
 ---@param version string release version
@@ -223,8 +223,160 @@ function release_artifact.preflight(repo, artifact, version, opts)
   elseif remote ~= "" then
     return refuse(tag .. " already exists on origin")
   end
-  -- Task 2 plugs the workflow dispatch and run-watch flow in here.
+  -- Non-dry-run success carries the empty message `release` keys the
+  -- dispatch and run-watch flow off (shell: falls through to the `gh`
+  -- section, `release-artifact.sh:252-264`).
   return done("")
+end
+
+--- The exact `run list` selector the shell passes
+--- (`release-artifact.sh:260`). Kept verbatim, with `started_at`
+--- interpolated, so a faithful `gh` — or the self-test stub, which applies
+--- it with the real `jq` exactly like `gh` would — selects the fresh `main`
+--- run; the id is then read back out of the output in Lua.
+---@param started_at string UTC instant the dispatch started
+---@return string
+local function run_list_filter(started_at)
+  return '[.[] | select(.headBranch == "main" and .createdAt >= "'
+    .. started_at
+    .. '")] | first | .databaseId // empty'
+end
+
+--- The first run id in `run list` output: the `databaseId` field of the
+--- selected row, or — when the caller already applied the `--jq` filter, as
+--- `gh` and the faithful stub do — the bare id the output holds. Empty when
+--- there is nothing to watch yet.
+---@param output string stdout of `gh run list`
+---@return string
+local function extract_run_id(output)
+  return output:match('"databaseId"%s*:%s*(%d+)') or output:match("(%d+)") or ""
+end
+
+--- Triggers the release workflow for one artifact. Returns the preflight
+--- result shape (`ok`, `message`, `out`, `err`; no notes of its own).
+--- `opts.gh_bin` defaults to `gh`; `opts.run` defaults to `proc.run` and,
+--- when injected (the unit harness standing in for the binary), the PATH
+--- check is the harness's business and is skipped — the refusal case covers
+--- the check through the real resolver without spawning anything.
+---@param artifact string artifact name
+---@param version string release version
+---@param opts table|nil {gh_bin: string, run: function}
+---@return {ok:boolean, message:string, out:string[], err:string[]}
+function release_artifact.dispatch(artifact, version, opts)
+  opts = opts or {}
+  local gh_bin = opts.gh_bin or "gh"
+  local run = opts.run
+  if run == nil then
+    if not have_binary(gh_bin) then
+      return { ok = false, message = "release-artifact: gh not found on PATH (install it to trigger the workflow)", out = {}, err = {} }
+    end
+    run = proc.run
+  end
+  local argv = {
+    gh_bin,
+    "workflow",
+    "run",
+    "release-artifact.yml",
+    "--ref",
+    "main",
+    "-f",
+    "artifact=" .. artifact,
+    "-f",
+    "version=" .. version,
+  }
+  local ok, result = pcall(run, argv)
+  if not ok or result == nil or result.status ~= 0 then
+    return { ok = false, message = "release-artifact: gh workflow run failed", out = {}, err = {} }
+  end
+  return { ok = true, message = "", out = {}, err = {} }
+end
+
+--- Waits for the run the dispatch created and watches it to green. Polls
+--- `run list` with the shell's budget — up to 20 attempts, one `sleep 3`
+--- per attempt through the same runner — then `run watch --exit-status`.
+--- A failed poll (or spawn) reads as "not yet", exactly like the shell's
+--- `2>/dev/null` capture feeding the empty retry. The `watching run` note
+--- lands in `out` even when the watch itself fails, because the shell echoes
+--- it before running the watch.
+---@param opts table|nil {gh_bin: string, run: function, started_at: string}
+---@return {ok:boolean, message:string, out:string[], err:string[]}
+function release_artifact.watch(opts)
+  opts = opts or {}
+  local gh_bin = opts.gh_bin or "gh"
+  local run = opts.run or proc.run
+  local started_at = opts.started_at
+  if started_at == nil then
+    started_at = os.date("!%Y-%m-%dT%H:%M:%SZ")
+  end
+  local run_id = ""
+  local attempts = 0
+  while run_id == "" and attempts < 20 do
+    pcall(run, { "sleep", "3" })
+    attempts = attempts + 1
+    local ok, result = pcall(run, {
+      gh_bin,
+      "run",
+      "list",
+      "--workflow",
+      "release-artifact.yml",
+      "--branch",
+      "main",
+      "--limit",
+      "5",
+      "--json",
+      "databaseId,createdAt,headBranch",
+      "--jq",
+      run_list_filter(started_at),
+    })
+    if ok and result ~= nil and result.status == 0 then
+      run_id = extract_run_id(result.stdout or "")
+    end
+  end
+  if run_id == "" then
+    return { ok = false, message = "release-artifact: no workflow run found after dispatch", out = {}, err = {} }
+  end
+  local note = "release-artifact: watching run " .. run_id
+  local wok, wresult = pcall(run, { gh_bin, "run", "watch", run_id, "--exit-status" })
+  if not wok or wresult == nil or wresult.status ~= 0 then
+    return { ok = false, message = "release-artifact: release workflow failed", out = { note }, err = {} }
+  end
+  return { ok = true, message = "", out = { note }, err = {} }
+end
+
+--- The full non-interactive flow: preflight, then — unless the preflight
+--- already refused or verified (dry run) — dispatch and watch. Notes merge
+--- in shell print order (suggestion, then the watching-run line).
+---@param repo string working-tree directory
+---@param artifact string artifact name
+---@param version string release version
+---@param opts table|nil preflight/dispatch/watch options
+---@return {ok:boolean, message:string, out:string[], err:string[]}
+function release_artifact.release(repo, artifact, version, opts)
+  opts = opts or {}
+  local pre = release_artifact.preflight(repo, artifact, version, opts)
+  if not pre.ok or pre.message ~= "" then
+    return pre
+  end
+  local dis = release_artifact.dispatch(artifact, version, opts)
+  if not dis.ok then
+    return { ok = false, message = dis.message, out = pre.out, err = pre.err }
+  end
+  local seen = release_artifact.watch(opts)
+  local out = {}
+  for _, line in ipairs(pre.out) do
+    out[#out + 1] = line
+  end
+  for _, line in ipairs(seen.out) do
+    out[#out + 1] = line
+  end
+  local err = {}
+  for _, line in ipairs(pre.err) do
+    err[#err + 1] = line
+  end
+  for _, line in ipairs(seen.err) do
+    err[#err + 1] = line
+  end
+  return { ok = seen.ok, message = seen.message, out = out, err = err }
 end
 
 --- Reads one environment variable, defaulting to "" when unset or when the
@@ -237,6 +389,248 @@ local function getenv(name)
     return value
   end
   return ""
+end
+
+--- Single-quotes one shell word (`'` becomes `'"'"'`), for the `sh -c`
+--- driver `self_test` runs each case through.
+---@param word string one argument
+---@return string
+local function shquote(word)
+  return "'" .. word:gsub("'", "'\"'\"'") .. "'"
+end
+
+--- The nine shell cases (`release-artifact.sh:59-188`) against fixture repos
+--- and stub `gh` executables, driven through this script as a subprocess —
+--- like the shell's `(cd "$dir" && "$SELF" ...)` — so exit codes and output
+--- bytes are the real `main` wiring, including the `GH_BIN`/`GH_LOG` env
+--- handling. Only runs trusted: it spawns `airsl`, `git`, `chmod` and the
+--- stubs, and rewrites `PATH` for its children like the shell's `BINPATH`
+--- fixture setup. Returns `passed, cases`; the tally mirrors the shell's
+--- final line, nonzero unless all pass.
+---@return integer, integer
+function release_artifact.self_test()
+  local airsl_full = proc.which("airsl") or "airsl"
+  local git_full = proc.which("git") or "git"
+  local sh_full = proc.which("sh") or "sh"
+  local chmod_full = proc.which("chmod") or "chmod"
+  local outer_path = getenv("PATH")
+  if outer_path == "" then
+    outer_path = "/usr/bin:/bin"
+  end
+  local self_path = nil
+  if arg ~= nil then
+    self_path = arg[0]
+  end
+  assert(self_path ~= nil and self_path ~= "", "self-test needs its own script path")
+  if self_path:sub(1, 1) ~= "/" then
+    self_path = fs.canonicalize(self_path)
+  end
+  local function dirname_of(exe)
+    return exe:match("^(.*)/[^/]+$") or "/usr/bin"
+  end
+  local binpath = dirname_of(git_full) .. ":" .. dirname_of(airsl_full)
+  local cases = 0
+  local passed = 0
+  local function fail_case(message)
+    stdio.error("release-artifact self-test: " .. message .. "\n")
+  end
+  --- Runs this script in `dir`. `envars` override the per-case baseline
+  --- (`AIRSL_BIN`/`GH_BIN`/`GH_LOG`/`PATH`, the shell's per-command env
+  --- prefixes); returns `status` plus the combined output for assertions.
+  ---@param dir string fixture repo
+  ---@param envars table<string,string> per-case env overrides
+  ---@param args string[] arguments after the script path
+  ---@return {status:integer, combined:string}
+  local function run_self(dir, envars, args)
+    env.set("AIRSL_BIN", "airsl")
+    env.set("GH_BIN", "gh")
+    env.set("GH_LOG", "")
+    env.set("PATH", outer_path)
+    for name, value in pairs(envars) do
+      env.set(name, value)
+    end
+    local command = "cd " .. shquote(dir) .. " && exec"
+    local argv = { airsl_full, "run", "--policy", "trusted", self_path }
+    for _, value in ipairs(args) do
+      argv[#argv + 1] = value
+    end
+    for _, value in ipairs(argv) do
+      command = command .. " " .. shquote(value)
+    end
+    local ok, result = pcall(proc.run, { sh_full, "-c", command })
+    if not ok or result == nil then
+      return { status = 1, combined = tostring(result) }
+    end
+    return { status = result.status, combined = (result.stdout or "") .. (result.stderr or "") }
+  end
+  --- Runs `git -C dir ...`, raising on failure.
+  ---@param dir string fixture repo
+  ---@param args string[] arguments after `-C <dir>`
+  ---@return string trimmed stdout
+  local function git_here(dir, args)
+    local full = { git_full, "-C", dir }
+    for _, value in ipairs(args) do
+      full[#full + 1] = value
+    end
+    local ok, result = pcall(proc.run, full)
+    assert(ok and result ~= nil and result.status == 0, "self-test git failed in " .. dir)
+    return (result.stdout or ""):gsub("%s+$", "")
+  end
+  --- Writes `content` to `rel` under `dir`, creating parent dirs.
+  ---@param dir string fixture repo
+  ---@param rel string repo-relative path
+  ---@param content string file bytes
+  local function put(dir, rel, content)
+    local full = path.join(dir, rel)
+    fs.mkdir(path.dirname(full))
+    fs.write(full, content)
+  end
+  local pack_101 = '[pack]\nname = "core"\nversion = "1.0.1"\napi = 1\ndescription = "d"\n'
+  local log_101 = "# Changelog\n\n## 1.0.1\n\n- Fixed.\n"
+  -- Case 1: a dirty tree is refused before anything else. The shell seeds
+  -- nothing here — one untracked file, no commit.
+  local dir = fs.tempdir()
+  git_here(dir, { "init", "-q", "-b", "main" })
+  git_here(dir, { "config", "user.email", "gate@test" })
+  git_here(dir, { "config", "user.name", "gate" })
+  put(dir, "untracked.txt", "x")
+  cases = cases + 1
+  local got = run_self(dir, {}, { "--dry-run", "core", "9.9.9" })
+  if got.status ~= 0 then
+    passed = passed + 1
+  else
+    fail_case("dirty tree accepted")
+  end
+  -- The rest need the clean one-pack repo, like the shell self-test seed.
+  fs.remove(path.join(dir, "untracked.txt"))
+  put(dir, "packs/core/pack.toml", pack_101)
+  put(dir, "packs/core/CHANGELOG.md", log_101)
+  git_here(dir, { "add", "-A" })
+  git_here(dir, { "commit", "-qm", "seed" })
+  -- Case 2: version mismatch is refused.
+  cases = cases + 1
+  got = run_self(dir, {}, { "--dry-run", "core", "9.9.9" })
+  if got.status ~= 0 then
+    passed = passed + 1
+  else
+    fail_case("version mismatch accepted")
+  end
+  -- Case 3: the existing tag is refused (tag the seed first).
+  git_here(dir, { "tag", "-a", "packs-core-v1.0.1", "-m", "packs-core-v1.0.1" })
+  cases = cases + 1
+  got = run_self(dir, {}, { "--dry-run", "core", "1.0.1" })
+  if got.status ~= 0 then
+    passed = passed + 1
+  else
+    fail_case("existing tag accepted")
+  end
+  -- Case 4: a missing airsl is refused with the pointer.
+  cases = cases + 1
+  got = run_self(dir, { AIRSL_BIN = "no-such-airsl" }, { "--dry-run", "core", "1.0.2" })
+  if got.combined:find("not found on PATH (install it to run the release checks)", 1, true) ~= nil then
+    passed = passed + 1
+  else
+    fail_case("airsl refusal missing: " .. got.combined)
+  end
+  -- Case 5: the version matches but the changelog has no entry.
+  put(dir, "packs/core/pack.toml", pack_101:gsub('"1.0.1"', '"1.0.2"', 1))
+  git_here(dir, { "add", "-A" })
+  git_here(dir, { "commit", "-qm", "bump" })
+  cases = cases + 1
+  got = run_self(dir, {}, { "--dry-run", "core", "1.0.2" })
+  if got.combined:find("no '## 1.0.2' entry", 1, true) ~= nil then
+    passed = passed + 1
+  else
+    fail_case("refuses_missing_entry failed: " .. got.combined)
+  end
+  git_here(dir, { "reset", "-q", "--hard", "HEAD~1" })
+  -- Case 6: a clean dry run verifies and stops before the workflow.
+  git_here(dir, { "tag", "-d", "packs-core-v1.0.1" })
+  cases = cases + 1
+  got = run_self(dir, { GH_BIN = "false" }, { "--dry-run", "core", "1.0.1" })
+  if got.combined:find("dry run: verified", 1, true) ~= nil then
+    passed = passed + 1
+  else
+    fail_case("dry run failed: " .. got.combined)
+  end
+  --- Writes `content` as an executable stub, returns its path.
+  ---@param content string stub body
+  ---@return string, string stub path and its log path
+  local function stub_gh(content)
+    local stubdir = fs.tempdir()
+    local stub = path.join(stubdir, "gh-stub")
+    fs.write(stub, content)
+    local ok, result = pcall(proc.run, { chmod_full, "+x", stub })
+    assert(ok and result ~= nil and result.status == 0, "self-test chmod failed")
+    return stub, path.join(stubdir, "gh.log")
+  end
+  local fixture_env = function(stub, log)
+    return { GH_LOG = log, GH_BIN = stub, PATH = binpath .. ":/usr/bin:/bin" }
+  end
+  -- Case 7: a mismatched version never reaches gh (logging stub, no log).
+  cases = cases + 1
+  local stub, log = stub_gh('#!/bin/sh\necho "$@" >> "$GH_LOG"\nexit 0\n')
+  got = run_self(dir, fixture_env(stub, log), { "core", "9.9.9" })
+  if got.status ~= 0 and not fs.exists(log) then
+    passed = passed + 1
+  else
+    fail_case("dispatch_rejects_version_mismatch failed: " .. got.combined)
+  end
+  -- Case 8: a failing dispatch stops before watching.
+  cases = cases + 1
+  stub, log = stub_gh('#!/bin/sh\necho "$@" >> "$GH_LOG"\ncase "$1 $2" in "workflow run") exit 1;; *) exit 0;; esac\n')
+  got = run_self(dir, fixture_env(stub, log), { "core", "1.0.1" })
+  local logged = ""
+  local log_ok, log_text = pcall(fs.read, log)
+  if log_ok and log_text ~= nil then
+    logged = log_text
+  end
+  if got.status ~= 0 and logged:find("workflow run", 1, true) ~= nil and logged:find("run watch", 1, true) == nil then
+    passed = passed + 1
+  else
+    fail_case("refuses_failed_dispatch failed: " .. got.combined)
+  end
+  -- Case 9: a successful dispatch resolves the run id and watches it. The
+  -- stub emulates gh faithfully: `run list` applies the caller's `--jq`
+  -- filter with the real jq, exactly like gh would.
+  cases = cases + 1
+  stub, log = stub_gh(([[
+#!/bin/sh
+echo "$@" >> "$GH_LOG"
+if [ "$1 $2" = "workflow run" ]; then
+  exit 0
+fi
+if [ "$1 $2" = "run list" ]; then
+  runs='[{"createdAt": "2999-01-01T00:00:00Z", "databaseId": 123, "headBranch": "main"}]'
+  expr=""
+  prev=""
+  for arg in "$@"; do
+    if [ "$prev" = "--jq" ] || [ "$prev" = "-q" ]; then expr="$arg"; fi
+    prev="$arg"
+  done
+  printf '%s' "$runs" | jq -r "$expr"
+  exit $?
+fi
+if [ "$1 $2" = "run watch" ]; then
+  test "$3" = "123"
+  exit $?
+fi
+exit 0
+]]):gsub("^\n", ""))
+  got = run_self(dir, fixture_env(stub, log), { "core", "1.0.1" })
+  log_ok, log_text = pcall(fs.read, log)
+  if log_ok and log_text ~= nil then
+    logged = log_text
+  else
+    logged = ""
+  end
+  if got.status == 0 and logged:find("run watch 123", 1, true) ~= nil then
+    passed = passed + 1
+  else
+    fail_case("watch path failed: " .. got.combined)
+  end
+  stdio.write("release-artifact: " .. tostring(passed) .. "/" .. tostring(cases) .. " self-test cases passed\n")
+  return passed, cases
 end
 
 --- Exits with `code` (0 returns; without `os.exit` a failing assert ends
@@ -254,6 +648,8 @@ local function quit(code)
 end
 
 --- The `--dry-run` entry. Exit codes: 0 verified, 1 refusal, 2 usage.
+--- `--self-test` runs the nine shell cases against fixture repos and stub
+--- executables instead of releasing anything.
 ---@param args string[] arguments after the script name
 local function main(args)
   local dry_run = false
@@ -262,12 +658,25 @@ local function main(args)
     dry_run = true
     index = 2
   end
+  if args[index] == "--self-test" then
+    local passed, cases = release_artifact.self_test()
+    if passed ~= cases then
+      quit(1)
+      return
+    end
+    quit(0)
+    return
+  end
   if getenv("DRY_RUN") == "1" then
     dry_run = true
   end
   local airsl_bin = getenv("AIRSL_BIN")
   if airsl_bin == "" then
     airsl_bin = "airsl"
+  end
+  local gh_bin = getenv("GH_BIN")
+  if gh_bin == "" then
+    gh_bin = "gh"
   end
   local rest = {}
   for position = index, #args do
@@ -282,7 +691,8 @@ local function main(args)
     quit(2)
     return
   end
-  local result = release_artifact.preflight(".", rest[1], rest[2], { dry_run = dry_run, airsl_bin = airsl_bin })
+  local result =
+    release_artifact.release(".", rest[1], rest[2], { dry_run = dry_run, airsl_bin = airsl_bin, gh_bin = gh_bin })
   for _, line in ipairs(result.out) do
     stdio.write(line .. "\n")
   end

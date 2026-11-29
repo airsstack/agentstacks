@@ -113,10 +113,10 @@ jobs:
       - name: Self-test the release gate
         run: |
           sh -n scripts/release-gate.sh
-          sh -n scripts/release-artifact.sh
+          airsl check scripts/release/release-artifact.lua
           sh -n scripts/release-crate.sh
           sh scripts/release-gate.sh --self-test
-          sh scripts/release-artifact.sh --self-test
+          airsl run --policy trusted scripts/release/release-artifact.lua --self-test
           sh scripts/release-crate.sh --self-test
 
       - name: Check the pull request diff
