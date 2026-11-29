@@ -118,7 +118,7 @@ airsl check crates/agentstacks-cli/tests/musecode-check/pack
 airsl test extensions
 airsl test --policy confined --allow-read / --allow-write "${TMPDIR:-/tmp}" --allow-exec git packs
 airsl test crates/agentstacks/assets/conformance
-airsl test scripts/release
+airsl test --policy confined --allow-read / --allow-write "${TMPDIR:-/tmp}" --allow-exec git scripts/release
 
 # The fingerprint gate. `packs/sdlc/scripts/fingerprint.sh` is the one piece of
 # the status board with no Lua test: it exists for machines without airsl. It
@@ -317,9 +317,9 @@ description = "Manifest discipline: every shipped artifact change travels with a
 script_runner = "@shell"
 script = '''
 set -e
-sh -n scripts/release-gate.sh
+airsl check scripts/release/release-gate.lua
 airsl check scripts/release/release-artifact.lua
-sh scripts/release-gate.sh --self-test
+airsl run --policy trusted scripts/release/release-gate.lua --self-test
 airsl run --policy trusted scripts/release/release-artifact.lua --self-test
 '''
 

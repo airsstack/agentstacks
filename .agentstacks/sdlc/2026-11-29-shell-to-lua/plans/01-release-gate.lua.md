@@ -1,5 +1,5 @@
 ---
-status: approved
+status: done
 created: 2026-11-29
 built-on: f8342a312de6
 ---
@@ -39,3 +39,12 @@ Delete scripts/release-gate.sh
 ## Proof
 
 Plan-wide: `cargo make lua` (check + test + fingerprint + text gates) green, `cargo make release-gate` green, `sh scripts/release-gate.sh` no longer exists.
+
+## Review findings
+
+- PASS, no blocking findings (reviewer report `/tmp/shell-to-lua-01-review.md`): file sets match plan exactly; plan-02 artifact lines untouched; exit-code contract verified live (self-test 0, no-args/extra-arg 2); refusal bodies byte-identical to shell.
+- Verified by orchestrator: `cargo make lua` green (28 passed, 0 failed; fingerprint/text/api/pin gates passed), `cargo make release-gate` green (gate 10/10, artifact 9/9), `scripts/release-gate.sh` gone, no `release-gate.sh` references remain.
+
+## Deviations
+
+- 2026-11-29: one `sdlc-task-briefer` spawn's wait returned `target_missing`, but its result arrived via runtime context; brief content used, no work lost. No spec/intent claim contradicted; no `disproves` set.

@@ -82,7 +82,7 @@ jobs:
 
       - name: Run the release gate over the stream range
         if: env.stream_base != ''
-        run: sh scripts/release-gate.sh --repo . "${{ env.stream_base }}" HEAD
+        run: airsl run --policy trusted scripts/release/release-gate.lua --repo . "${{ env.stream_base }}" HEAD
 
       - name: Suggest the bump from the stream's history
         run: |

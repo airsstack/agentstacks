@@ -112,10 +112,10 @@ jobs:
       # check needs the PR's merge base and runs on pull requests only.
       - name: Self-test the release gate
         run: |
-          sh -n scripts/release-gate.sh
+          airsl check scripts/release/release-gate.lua
           airsl check scripts/release/release-artifact.lua
           sh -n scripts/release-crate.sh
-          sh scripts/release-gate.sh --self-test
+          airsl run --policy trusted scripts/release/release-gate.lua --self-test
           airsl run --policy trusted scripts/release/release-artifact.lua --self-test
           sh scripts/release-crate.sh --self-test
 
@@ -123,7 +123,7 @@ jobs:
         if: github.event_name == 'pull_request'
         run: |
           base=$(git merge-base "origin/${{ github.base_ref }}" HEAD)
-          sh scripts/release-gate.sh --repo . "$base" HEAD
+          airsl run --policy trusted scripts/release/release-gate.lua --repo . "$base" HEAD
 
   claudevs-check:
     name: claudevs fixture corpus
