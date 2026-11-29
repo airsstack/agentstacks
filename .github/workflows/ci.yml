@@ -114,10 +114,10 @@ jobs:
         run: |
           airsl check scripts/release/release-gate.lua
           airsl check scripts/release/release-artifact.lua
-          sh -n scripts/release-crate.sh
+          airsl check scripts/release/release-crate.lua
           airsl run --policy trusted scripts/release/release-gate.lua --self-test
           airsl run --policy trusted scripts/release/release-artifact.lua --self-test
-          sh scripts/release-crate.sh --self-test
+          airsl run --policy trusted scripts/release/release-crate.lua --self-test
 
       - name: Check the pull request diff
         if: github.event_name == 'pull_request'

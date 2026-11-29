@@ -332,8 +332,8 @@ description = "Binary release automation: the prepare/ship wrapper self-test aga
 script_runner = "@shell"
 script = '''
 set -e
-sh -n scripts/release-crate.sh
-sh scripts/release-crate.sh --self-test
+airsl check scripts/release/release-crate.lua
+airsl run --policy trusted scripts/release/release-crate.lua --self-test
 '''
 
 # ---------------------------------------------------------------------------
