@@ -109,7 +109,8 @@ The extension runs under the airsl engine with the `pure` policy and an explicit
 | | What |
 |---|---|
 | Removed | `print` and `warn`, the two output channels |
-| Absent | `require` (use `agentstacks.require`, [section 10](#10-agentstacksrequire)), `load`, `dofile`, `os`, `io`, `coroutine`, and every airsl module not in the set |
+| Absent | `load`, `dofile`, `os`, `io`, `coroutine`, and every airsl module not in the set |
+| Refusing | `require`: present as a function that refuses every call (the engine grants no `Require` capability), so sibling modules load only through `agentstacks.require` ([section 10](#10-agentstacksrequire)) |
 | Present | Lua's remaining base functions (`pcall`, `error`, `pairs`, `ipairs`, `type`, `tostring`, `setmetatable`, `rawget`, …), plus `string`, `table`, `math` and `utf8`; `airsstack.json` and `airsstack.ext`; `airsstack.agentstacks`, also set as the global `agentstacks` |
 
 Limits:

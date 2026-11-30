@@ -42,7 +42,7 @@ only by its own `claudevs-v*` and `claudevs-cli-v*` tags.
 1. The release pull request is green: `cargo make dod` (which runs the release gate over the
    diff), `cargo make claudevs-check`, `cargo make opencode-check`, `cargo deny check`, the
    `installers`, `book` and `release-readiness` jobs, and the release workflow's plan job.
-   Open the crate side with `sh scripts/release-crate.sh prepare
+   Open the crate side with `airsl run --policy trusted scripts/release/release-crate.lua prepare
    (agentstacks|agentstacks-cli|all) <version>` (dry run first with `--dry-run`): from a
    clean, up-to-date `main` it refuses unless every released crate has `Unreleased` changelog
    entries, then bumps the manifests (and the workspace dependency on the library), refreshes
@@ -54,7 +54,7 @@ only by its own `claudevs-v*` and `claudevs-cli-v*` tags.
    wrapper, which preflights everything locally before triggering the workflow:
 
    ```sh
-   sh scripts/release-artifact.sh <artifact> <version>   # dry run first with --dry-run
+   airsl run --policy trusted scripts/release/release-artifact.lua <artifact> <version>   # dry run first with --dry-run
    ```
 
    It checks the tree is clean, the manifest declares `<version>`, the changelog names it, the
@@ -64,7 +64,7 @@ only by its own `claudevs-v*` and `claudevs-cli-v*` tags.
    If the workflow runner is unavailable, the wrapper's header records the manual equivalent:
    the same checks, one annotated tag, one solo push, then the smoke steps by hand.
 3. Only when the binary releases: from a clean, up-to-date `main`, run
-   `sh scripts/release-crate.sh ship (agentstacks|agentstacks-cli|all)` (without `PUBLISH=1`; the
+   `airsl run --policy trusted scripts/release/release-crate.lua ship (agentstacks|agentstacks-cli|all)` (without `PUBLISH=1`; the
    publish comes at step 5). It re-verifies the merged release, mints and pushes
    `agentstacks-cli-v<cli-version>` (and `agentstacks-v<lib-version>`, only when the library
    releases) one at a time, then waits for the `release` workflow on the CLI tag to finish
@@ -122,7 +122,7 @@ only by its own `claudevs-v*` and `claudevs-cli-v*` tags.
 The workflows, the installers and `dist-workspace.toml` need no change for a release: the release
 workflow starts on `agentstacks-cli-v*` and `claudevs-cli-v*` tags, artifact tags and `packs-v*`
 tags start none, and the installer looks up `"tag_name": "<app>-v<x.y.z>"`. The
-`release-artifact` workflow starts only by hand (or through `scripts/release-artifact.sh`),
+`release-artifact` workflow starts only by hand (or through `scripts/release/release-artifact.lua`),
 one artifact at a time.
 
 ## The 0.1.0 release

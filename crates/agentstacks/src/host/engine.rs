@@ -83,6 +83,7 @@ mod tests {
             "rawget",
             "rawlen",
             "rawset",
+            "require",
             "select",
             "setmetatable",
             "string",
@@ -107,9 +108,19 @@ mod tests {
 
     #[test]
     fn withheld_globals_are_absent() -> TestResult {
-        for name in ["require", "load", "dofile", "os", "io", "coroutine"] {
+        for name in ["load", "dofile", "os", "io", "coroutine"] {
             assert_eq!(type_of(name)?, "nil", "{name}");
         }
+        Ok(())
+    }
+
+    #[test]
+    fn ungranted_require_is_present_but_refuses() -> TestResult {
+        // airsl 0.2.0 installs a `require` global even under `Policy::pure()`; with no
+        // `Require` grant it is a function that refuses every call, so scripts load
+        // siblings only through `agentstacks.require`.
+        assert_eq!(type_of("require")?, "function");
+        assert_eq!(run("return tostring(pcall(require, 'lib.util'))")?, "false");
         Ok(())
     }
 
