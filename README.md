@@ -4,7 +4,7 @@
 each tool's own format.**
 
 > **Status: 1.3.** The CLI and the library are on crates.io, and the Claude Code, Muse
-> Code and OpenCode extensions and the five official packs are released — each on its own
+> Code and OpenCode extensions and the six official packs are released — each on its own
 > tag stream (`ext-<name>-v*` for extensions, `packs-<name>-v*` for packs). The old
 > single `packs-v*` bundle tags are frozen.
 > The extension API is `api = 1` and frozen: 1.x changes are
@@ -118,7 +118,7 @@ project configuration.
 
 ## Packs
 
-The five packs come from the claudestacks plugins. Each is released on its own tag
+The six official packs are listed below. Five come from the claudestacks plugins; `guideline-go` is new. Each is released on its own tag
 stream (`packs-<name>-v*`), carrying only its own content, so a pack's number moves if and
 only if that pack changed. The old single `packs-v*` bundle tags are frozen:
 
@@ -129,6 +129,7 @@ only if that pack changed. The old single `packs-v*` bundle tags are frozen:
 | `journal` | a vault of session and topic notes |
 | `guideline-rust` | the Rust Definition of Done and engineering rules |
 | `guideline-python` | the Python Definition of Done and engineering rules |
+| `guideline-go` | the Go Definition of Done and engineering rules |
 
 ## Extending agentstacks
 
