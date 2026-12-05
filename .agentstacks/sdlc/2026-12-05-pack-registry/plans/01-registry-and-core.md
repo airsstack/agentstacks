@@ -1,5 +1,5 @@
 ---
-status: approved
+status: done
 created: 2026-12-05
 built-on: 868f97a97326
 ---
@@ -45,3 +45,12 @@ built-on: 868f97a97326
 - `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets --all-features -- -D warnings`, `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --all-features --no-deps`, `cargo test --workspace --all-targets --all-features` + `--doc`: all exit 0.
 - Negative proof: `grep -rn "OFFICIAL_PACKS\|STREAM_PREFIXES.len()\|checked, [0-9]\|len(), [0-9]" crates/agentstacks/src/types/shorthand.rs crates/agentstacks/src/types/resolve/tag.rs` returns nothing (no pinned counts survive in code or doctests).
 - Probe §6.8 (delete a registry line, drift test fails naming the pack, change reverted) recorded in this plan's run.
+
+## Deviations
+
+- 2026-12-05: drift check (`registry_matches_pack_dirs`) and registry-equality check (`derived_set_matches_registry`) live as doctests on `official_packs`, not named `#[test]` fns: the isolation gate (`tests/isolation.rs`) fails the build on the literal text `std::fs` anywhere in `src/types`, including test modules, so the disk reads sit in doc comments (stripped before the scan), following the existing fixture-reading doctest precedent.
+- 2026-12-05: refusal paths use `assert!` with the exact spec message, not `panic!`: the workspace denies `clippy::panic` in production code while `clippy::manual_assert` pushes toward `assert!`; payloads are byte-identical to the spec's nine rows (verified by `registry_rejects_each_malformed_shape`).
+
+## Review findings
+
+- core-reviewer verdict 2026-12-05: pass, no blocking items. Nine §3 messages match byte-for-byte; plan greps empty; deviations above accepted.

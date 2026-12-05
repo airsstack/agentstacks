@@ -1,5 +1,5 @@
 ---
-status: approved
+status: done
 created: 2026-12-05
 built-on: 868f97a97326
 ---
@@ -28,3 +28,11 @@ built-on: 868f97a97326
 
 ## Proof
 - `cargo make book-build` exit 0; the grep above empty; rendered chapter spot-checked.
+
+## Deviations
+
+- None.
+
+## Review findings
+
+- core-reviewer verdict 2026-12-05: pass, no blocking items. Four files de-counted; `ch02-00` keeps six rows; `ch04-00-cli.md:65` verified number-free.

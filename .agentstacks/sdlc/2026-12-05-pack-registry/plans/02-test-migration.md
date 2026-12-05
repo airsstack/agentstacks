@@ -1,5 +1,5 @@
 ---
-status: approved
+status: done
 created: 2026-12-05
 depends-on: [01]
 built-on: 868f97a97326
@@ -37,3 +37,11 @@ built-on: 868f97a97326
 ## Proof
 - `cargo test -p agentstacks-cli --test packs every_official_pack_and_extension_is_at_version_one_or_later` passes; `grep -rn "five_packs\|six packs" crates/agentstacks-cli/tests/packs.rs` returns nothing.
 - Full Definition of Done green per plan 01's Proof block.
+
+## Deviations
+
+- 2026-12-05: `all_official_packs_install` skills total 28 → 29 and `guideline-go-guidelines` added to the named-skills loop. Pre-existing rot, proven by stash: the committed `five_packs_install` fails 29-vs-28 without these changes (the guideline-go addition updated the count test but not the install totals). Required for the workspace gate.
+
+## Review findings
+
+- core-reviewer verdict 2026-12-05: pass, no blocking items. Install list reads the registry at test time; tag test loops `official_packs()`; rot fix accepted.
