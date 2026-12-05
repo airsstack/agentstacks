@@ -66,6 +66,7 @@ local function is_pack(artifact)
     or artifact == "journal"
     or artifact == "guideline-rust"
     or artifact == "guideline-python"
+    or artifact == "guideline-go"
 end
 
 --- The manifest path for an artifact, or nil when unknown
@@ -73,7 +74,7 @@ end
 ---@param artifact string artifact name
 ---@return string|nil
 function release_artifact.manifest_for(artifact)
-  if artifact == "core" or artifact == "sdlc" or artifact == "journal" or artifact == "guideline-rust" or artifact == "guideline-python" then
+  if artifact == "core" or artifact == "sdlc" or artifact == "journal" or artifact == "guideline-rust" or artifact == "guideline-python" or artifact == "guideline-go" then
     return "packs/" .. artifact .. "/pack.toml"
   end
   if artifact == "claude" or artifact == "musecode" or artifact == "opencode" then
