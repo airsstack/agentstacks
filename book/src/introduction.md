@@ -16,7 +16,7 @@ you use. Before anything is written, you see exactly what will change.
 ## Status
 
 agentstacks is at 1.1. It ships official extensions for Claude Code, Muse Code and OpenCode and
-six official packs: `core`, `sdlc`, `journal`, `guideline-rust`, `guideline-python` and `guideline-go`. The
+the official packs: `core`, `sdlc`, `journal`, `guideline-rust`, `guideline-python` and `guideline-go`. The
 Muse Code (`musecode`) extension is released on the `ext-musecode-v*` stream (first release `ext-musecode-v1.1.0`). The pack format and the
 extension API are frozen as `api = 1`;
 [the stability page](ch06-06-stability.md) says what that promises. A project written for the 0.x

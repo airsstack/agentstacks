@@ -122,7 +122,7 @@ the first that applies gives the reason.
 whose event is `session.end`, `agent.stop`, `session.start` or `prompt.submit` gets rule 6, naming
 its event.
 
-With the six official packs, these hooks are skipped: the `compact` hook of core's `session.start`
+With the official packs, these hooks are skipped: the `compact` hook of core's `session.start`
 (rule 3), core's `session.end` message, its two `agent.stop` hooks, and the `agent.stop` hooks of
 sdlc and journal. The other `session.start` hooks of core, sdlc and journal are rendered.
 

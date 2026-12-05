@@ -1,7 +1,7 @@
 # The Packs
 
 A pack is what the agent gets: a named, versioned bundle of tool-neutral skills, agents, commands,
-hooks and rules. Each tool's extension renders it in that tool's own format. The six official packs
+hooks and rules. Each tool's extension renders it in that tool's own format. The official packs
 come with agentstacks:
 
 | Pack | What it is | Needs |
