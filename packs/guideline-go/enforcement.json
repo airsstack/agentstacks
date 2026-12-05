@@ -1,0 +1,7 @@
+{
+  "stack": "go",
+  "detect": ["go.mod", "go.work"],
+  "match": ["**/*.go", "**/go.mod", "**/go.work"],
+  "skill": "{{skill guidelines}}",
+  "phase": ["code", "design"]
+}

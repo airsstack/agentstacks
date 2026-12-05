@@ -62,7 +62,7 @@ Refusals are printed one `Diagnostic` per line, sorted.
 | contains `/` or starts with `.` | a project-relative path, written as `path = "<argument>"` |
 | anything else | an official name |
 
-- Official packs: `core`, `sdlc`, `journal`, `guideline-rust`, `guideline-python`. Official tools:
+- Official packs: `core`, `sdlc`, `journal`, `guideline-rust`, `guideline-python`, `guideline-go`. Official tools:
   `claude`, `musecode`, `opencode`. To use an extension from a checkout instead of a release, copy
   its directory (for example `extensions/opencode`) into the project and pass that path, such as
   `--tool ext/opencode`.

@@ -1,7 +1,7 @@
 # The Packs
 
 A pack is what the agent gets: a named, versioned bundle of tool-neutral skills, agents, commands,
-hooks and rules. Each tool's extension renders it in that tool's own format. The five official packs
+hooks and rules. Each tool's extension renders it in that tool's own format. The official packs
 come with agentstacks:
 
 | Pack | What it is | Needs |
@@ -11,6 +11,7 @@ come with agentstacks:
 | [`journal`](ch02-03-journal.md) | a memory for coding agents that you can read: notes in one Obsidian-compatible vault on your machine | `core` and airsl ≥0.1.5 |
 | [`guideline-rust`](ch02-04-guideline-rust.md) | Rust engineering rules and a Definition of Done in one skill | nothing |
 | [`guideline-python`](ch02-05-guideline-python.md) | Python engineering rules and a Definition of Done in one skill | nothing |
+| [`guideline-go`](ch02-06-guideline-go.md) | Go engineering rules and a Definition of Done in one skill | nothing |
 
 `sdlc` or `journal` without `core` is refused. For `sdlc`:
 
