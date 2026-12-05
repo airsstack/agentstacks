@@ -1,8 +1,8 @@
-//! The six official packs installed together through the real `agentstacks` binary.
+//! The official packs installed together through the real `agentstacks` binary.
 //!
 //! Each install test copies the repository's `packs/`, `extensions/claude` and
-//! `extensions/opencode` into a temporary git project, runs `init` for all six packs on one tool
-//! or on both and checks the result; the unit tests at the end only cover the version parse.
+//! `extensions/opencode` into a temporary git project, runs `init` for all official packs on one
+//! tool or on both and checks the result; the unit tests at the end only cover the version parse.
 //! Nothing here proves a rule on its own: the rules are proven in the library and the Lua tests,
 //! and these runs show that the packs install side by side, that every rendered hook runs under its
 //! prefixed module name, and that no rendered file keeps unconverted pack syntax.
@@ -142,31 +142,26 @@ fn run(dir: &Path, args: &[&str]) -> Result<std::process::Output, Box<dyn Error>
         .output()?)
 }
 
-/// `init` for the claude and opencode extensions and all six packs, which must succeed.
+/// `init` for the claude and opencode extensions and all official packs, which must succeed.
 fn init_both(dir: &Path) -> TestResult {
     init_tools(dir, &["./ext/claude", "./ext/opencode"])
 }
 
-/// `init` for the claude extension and all six packs, which must succeed.
+/// `init` for the claude extension and all official packs, which must succeed.
 fn init_all(dir: &Path) -> TestResult {
     init_tools(dir, &["./ext/claude"])
 }
 
-/// `init` for the given tool extensions and all six packs, which must succeed.
+/// `init` for the given tool extensions and all official packs, which must succeed.
 fn init_tools(dir: &Path, tools: &[&str]) -> TestResult {
+    let packs = registry_packs()?;
+    let pack_dirs: Vec<String> = packs.iter().map(|pack| format!("./packs/{pack}")).collect();
     let mut args = vec!["init"];
     for tool in tools {
         args.extend(["--tool", tool]);
     }
-    for pack in [
-        "./packs/core",
-        "./packs/sdlc",
-        "./packs/journal",
-        "./packs/guideline-rust",
-        "./packs/guideline-python",
-        "./packs/guideline-go",
-    ] {
-        args.extend(["--pack", pack]);
+    for pack in &pack_dirs {
+        args.extend(["--pack", pack.as_str()]);
     }
     args.push("--yes");
     let output = run(dir, &args)?;
@@ -354,7 +349,7 @@ fn permission_rules(text: &str) -> Option<Result<Vec<Value>, serde_json::Error>>
 }
 
 #[test]
-fn five_packs_install() -> TestResult {
+fn all_official_packs_install() -> TestResult {
     if skip_without_airsl()? {
         return Ok(());
     }
@@ -380,7 +375,7 @@ fn five_packs_install() -> TestResult {
     );
 
     let skills = entry_names(&project.path().join(".claude/skills"))?;
-    assert_eq!(skills.len(), 28, "{skills:?}");
+    assert_eq!(skills.len(), 29, "{skills:?}");
     let with_prefix = |prefix: &str| skills.iter().filter(|n| n.starts_with(prefix)).count();
     assert_eq!(with_prefix("core-"), 8, "{skills:?}");
     assert_eq!(with_prefix("sdlc-"), 11, "{skills:?}");
@@ -389,6 +384,7 @@ fn five_packs_install() -> TestResult {
         "core-statusline",
         "guideline-rust-guidelines",
         "guideline-python-guidelines",
+        "guideline-go-guidelines",
     ] {
         assert!(
             skills.iter().any(|n| n == name),
@@ -402,7 +398,7 @@ fn five_packs_install() -> TestResult {
 }
 
 #[test]
-fn five_packs_install_on_both_tools() -> TestResult {
+fn all_official_packs_install_on_both_tools() -> TestResult {
     if skip_without_airsl()? {
         return Ok(());
     }
@@ -1030,6 +1026,26 @@ fn declared_major(path: &Path, table: &str) -> Result<u64, Box<dyn Error>> {
     })
 }
 
+/// The official pack names from `packs/registry.toml`, in release order.
+fn registry_packs() -> Result<Vec<String>, Box<dyn Error>> {
+    let text = fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packs/registry.toml"),
+    )?;
+    let table: toml::Table = text.parse()?;
+    let Some(names) = table.get("packs").and_then(toml::Value::as_array) else {
+        return Err("packs/registry.toml: packs must be an array of strings".into());
+    };
+    names
+        .iter()
+        .map(|value| {
+            value
+                .as_str()
+                .map(str::to_owned)
+                .ok_or_else(|| "packs/registry.toml: packs must be an array of strings".into())
+        })
+        .collect()
+}
+
 /// The directories directly under `dir` of the repository root, sorted.
 fn repo_dirs(dir: &str) -> Result<Vec<PathBuf>, Box<dyn Error>> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -1058,7 +1074,11 @@ fn every_official_pack_and_extension_is_at_version_one_or_later() -> TestResult 
             checked += 1;
         }
     }
-    assert_eq!(checked, 9, "six packs and three extensions");
+    assert_eq!(
+        checked,
+        registry_packs()?.len() + 3,
+        "official packs and three extensions"
+    );
     Ok(())
 }
 
