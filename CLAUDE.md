@@ -126,13 +126,11 @@ Roadmap: **M1** claude extension + the claudestacks plugins converted to packs �
 extension on the same API · **M3** freeze `api = 1`, authoring docs, `ext add` / `ext test` (built;
 1.0) · per-artifact release streams + 1.3.0 automation (built; 1.3).
 
-## Porting claudestacks plugins into packs
+## Porting the legacy plugins into packs
 
-The claudestacks plugins are converted to the five packs in `packs/`. The mapping, renames, hook
-table and text rules are in `.claudestacks/sdlc/2026-11-20-packs-and-claudevs/spec.md` §6–§7.
-
-claudestacks is archived after the first release (`RELEASING.md`); never delete it: releases,
-`install.sh` and the old marketplace still point there.
+The legacy `claudestacks-*` plugins are converted to the five packs in `packs/`. The mapping,
+renames, hook table and text rules are in
+`.agentstacks/sdlc/2026-11-20-packs-and-claudevs/spec.md` §6–§7.
 
 ## Commands
 
@@ -158,7 +156,7 @@ CI runs `cargo make dod`, `cargo make claudevs-check`, `cargo deny check`, and t
 dispatch.
 
 A run short of `cargo make dod` counts as iteration, not a green result. The source of truth for the
-gate is the `claudestacks-guideline-rust:rust-guidelines` skill. Workspace lints: `unsafe_code =
+gate is the `guideline-rust-guidelines` skill. Workspace lints: `unsafe_code =
 "forbid"`, `unwrap_used` denied, pedantic + nursery clippy. `dist-workspace.toml` sets
 `aarch64-apple-darwin = "macos-15"` under `[dist.github-custom-runners]`, and `smoke.yml` uses the
 same runner. Releases follow `RELEASING.md`.

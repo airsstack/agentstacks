@@ -11,7 +11,7 @@
 #   cargo make --list-all-steps
 #
 # The five cargo gate steps mirror the canonical command set in the
-# `claudestacks-guideline-rust` plugin one-for-one. Change them there first; this
+# `guideline-rust` pack's guidelines skill one-for-one. Change them there first; this
 # file follows. The `lua` step is the project's own addition: it compiles and tests
 # the Lua under extensions/, packs/ and the conformance pack asset with `airsl check` and
 # `airsl test`, runs the sdlc pack's fingerprint shell script against fixed cases, greps
