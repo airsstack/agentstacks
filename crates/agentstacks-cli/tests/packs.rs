@@ -1,7 +1,7 @@
-//! The five official packs installed together through the real `agentstacks` binary.
+//! The six official packs installed together through the real `agentstacks` binary.
 //!
 //! Each install test copies the repository's `packs/`, `extensions/claude` and
-//! `extensions/opencode` into a temporary git project, runs `init` for all five packs on one tool
+//! `extensions/opencode` into a temporary git project, runs `init` for all six packs on one tool
 //! or on both and checks the result; the unit tests at the end only cover the version parse.
 //! Nothing here proves a rule on its own: the rules are proven in the library and the Lua tests,
 //! and these runs show that the packs install side by side, that every rendered hook runs under its
@@ -142,17 +142,17 @@ fn run(dir: &Path, args: &[&str]) -> Result<std::process::Output, Box<dyn Error>
         .output()?)
 }
 
-/// `init` for the claude and opencode extensions and all five packs, which must succeed.
+/// `init` for the claude and opencode extensions and all six packs, which must succeed.
 fn init_both(dir: &Path) -> TestResult {
     init_tools(dir, &["./ext/claude", "./ext/opencode"])
 }
 
-/// `init` for the claude extension and all five packs, which must succeed.
+/// `init` for the claude extension and all six packs, which must succeed.
 fn init_all(dir: &Path) -> TestResult {
     init_tools(dir, &["./ext/claude"])
 }
 
-/// `init` for the given tool extensions and all five packs, which must succeed.
+/// `init` for the given tool extensions and all six packs, which must succeed.
 fn init_tools(dir: &Path, tools: &[&str]) -> TestResult {
     let mut args = vec!["init"];
     for tool in tools {
@@ -164,6 +164,7 @@ fn init_tools(dir: &Path, tools: &[&str]) -> TestResult {
         "./packs/journal",
         "./packs/guideline-rust",
         "./packs/guideline-python",
+        "./packs/guideline-go",
     ] {
         args.extend(["--pack", pack]);
     }
@@ -1057,7 +1058,7 @@ fn every_official_pack_and_extension_is_at_version_one_or_later() -> TestResult 
             checked += 1;
         }
     }
-    assert_eq!(checked, 8, "five packs and three extensions");
+    assert_eq!(checked, 9, "six packs and three extensions");
     Ok(())
 }
 

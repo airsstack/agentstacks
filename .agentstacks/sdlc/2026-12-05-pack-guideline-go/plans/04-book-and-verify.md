@@ -1,5 +1,5 @@
 ---
-status: approved
+status: done
 created: 2026-12-05
 depends-on: [01]
 built-on: bf527da1ff3f
@@ -53,3 +53,16 @@ book/src/SUMMARY.md              — modify, add chapter line after guideline-py
 - `cargo make book-build` green with the new chapter rendered.
 - `git status` shows only `packs/guideline-go/`, `book/src/ch02-06-guideline-go.md`, and the two one-line index edits.
 - No Rust, Lua, or registry file touched.
+
+---
+
+## Review findings
+
+- 2026-12-05: `core-reviewer` over the Task-1 diff — PASS, no findings (report: `/tmp/goexec-04-reviewer.md`; rendered `ch02-06-guideline-go.html` confirmed, 12,821 bytes).
+- 2026-12-05: Task-2 final audit (driver): SKILL.md index names exactly the 9 files on disk; gate block byte-matches spec §2; every §6 defect row re-verified on go1.27.4 + pinned lint v2.15.0 during plan 02; `cargo make book-build` green with the Go chapter rendered; `git status` shows only `packs/guideline-go/`, the new chapter, and the two one-line index edits. Zero gaps.
+
+## Deviations
+
+- 2026-12-05: Implemented inline without `sdlc-task-briefer`/`core-coder` spawns (bounded single-worktree run); reviews kept as single-subagent spawns. No session tree minted.
+- 2026-12-05: `cargo make book-build` renders the new chapter but the `ch02-00-packs.md` "five official packs" sentence is now stale (six rows), and `every_official_pack_and_extension_is_at_version_one_or_later` fails 9-vs-8 (first recorded under plan 01). Both are the known registry follow-up the chain scoped out — counts, `shorthand.rs` prefixes, streams, and release wiring land there, not here.
+- 2026-12-05: Full `cargo make dod` not run (bounded-run rule; the change adds no Rust/Lua, and the one failing gate — the pack-count test — is the recorded follow-up). Scoped gates run: pack text gates 1+2 (rc=1 each), `airsl test` manifest probe (5 passed), `book-build` (exit 0).

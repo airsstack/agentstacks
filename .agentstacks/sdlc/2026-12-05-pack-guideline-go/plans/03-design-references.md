@@ -1,5 +1,5 @@
 ---
-status: approved
+status: done
 created: 2026-12-05
 depends-on: [01]
 built-on: bf527da1ff3f
@@ -64,3 +64,14 @@ packs/guideline-go/skills/guidelines/references/google-style-guide.md — create
 - All section pointers resolve in the fetched guide artifacts.
 - If `/tmp/godesign/` does not survive to execute time, the spec's pinned quotes are authoritative; re-fetch from the cited URLs only to resolve a mismatch.
 - No file outside `packs/guideline-go/` touched.
+
+---
+
+## Review findings
+
+- 2026-12-05: `core-reviewer` over the batch diff — PASS, no findings (report: `/tmp/goexec-03-reviewer.md`).
+
+## Deviations
+
+- 2026-12-05: Implemented inline without `sdlc-task-briefer`/`core-coder` spawns (bounded single-worktree run); review kept as one single-subagent spawn. No session tree minted.
+- 2026-12-05: `/tmp/godesign/` survived; every cited line pointer re-opened in the fetched artifacts (naming §§, guide principles :29-35, Effective Go doc-comment lines, talk error-first line) before writing — no re-fetch needed.

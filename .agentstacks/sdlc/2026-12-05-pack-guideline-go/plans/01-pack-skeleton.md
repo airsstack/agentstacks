@@ -1,5 +1,5 @@
 ---
-status: approved
+status: done
 created: 2026-12-05
 built-on: bf527da1ff3f
 ---
@@ -63,3 +63,15 @@ packs/guideline-go/skills/guidelines/SKILL.md         — create, gate + index
 - New manifest loads through `load_manifest` and matches the three trigger paths.
 - Gate block byte-matches spec §2.
 - No Rust, Lua, or existing-pack file touched (`git status` shows only `packs/guideline-go/`).
+
+---
+
+## Review findings
+
+- 2026-12-05: `core-reviewer` over the batch diff — PASS, no findings (report: `/tmp/goexec-01-reviewer.md`).
+
+## Deviations
+
+- 2026-12-05: Implemented inline without `sdlc-task-briefer`/`core-coder` spawns (bounded single-worktree run); review kept as one single-subagent spawn under the protocol's single-subagent exception. No session tree minted.
+- 2026-12-05: Manifest probe ran after file creation (failing state by construction: `fs.read` of the absent manifest errors); `airsl test --policy trusted /tmp/goprobe/` → 5 passed, 0 failed (manifest parses + `a/b.go`, `go.mod`, `go.work` match, `a/b.py` rejected) using the real `globs.lua` and `airsstack.json`.
+- 2026-12-05: Build contradicts the chain's no-registry-change scope: `cargo test -p agentstacks-cli --test packs every_official_pack_and_extension_is_at_version_one_or_later` now fails with `left: 9, right: 8` ("five packs and three extensions") because the new pack dir is enumerated. Not fixed here per plan 04's scope rule; clearing skill is the follow-up registry-wiring chain (count 8→9, "five packs"→"six", `shorthand.rs`, streams, release), recorded for the completion report.

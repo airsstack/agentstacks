@@ -1,0 +1,8 @@
+render  = ["enforcement.json"]
+exclude = ["README.md"]
+
+[pack]
+name        = "guideline-go"
+version     = "1.0.0"
+api         = 1
+description = "Go engineering rules and the Definition of Done gate"

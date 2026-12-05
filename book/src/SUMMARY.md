@@ -13,6 +13,7 @@
   - [journal](ch02-03-journal.md)
   - [guideline-rust](ch02-04-guideline-rust.md)
   - [guideline-python](ch02-05-guideline-python.md)
+  - [guideline-go](ch02-06-guideline-go.md)
 - [Moving from the claudestacks Plugins](ch03-00-migration.md)
   - [Moving a Project from 0.x](ch03-01-from-0x.md)
 - [The Command Line](ch04-00-cli.md)

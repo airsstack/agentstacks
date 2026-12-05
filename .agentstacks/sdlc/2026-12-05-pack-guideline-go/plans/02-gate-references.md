@@ -1,5 +1,5 @@
 ---
-status: approved
+status: done
 created: 2026-12-05
 depends-on: [01]
 built-on: bf527da1ff3f
@@ -63,3 +63,14 @@ packs/guideline-go/skills/guidelines/references/testing.md       — create, col
 - Every spec §6 row touching these four files re-verified on go1.27.4 + pinned binary.
 - If `/tmp/godesign/` does not survive to execute time, the spec's pinned quotes are authoritative; re-fetch from the cited URLs only to resolve a mismatch.
 - No file outside `packs/guideline-go/` touched.
+
+---
+
+## Review findings
+
+- 2026-12-05: `core-reviewer` over the batch diff — PASS, no findings.
+
+## Deviations
+
+- 2026-12-05: Implemented inline without `sdlc-task-briefer`/`core-coder` spawns (bounded single-worktree run); review kept as one single-subagent spawn. No session tree minted.
+- 2026-12-05: Every §6 row touching these files re-verified on throwaway modules (deleted after) with go1.27.4 + pinned golangci-lint v2.15.0: `err113` ×2, `errcheck` ×3, `errorlint` on `==`, `gofmt -l` prints the spaced file, `goimports`-only split-block merge, `go vet` Printf mismatch, `Example` want/got FAIL, both interface bans with the recorded messages, `go1.26` floor error, `CGO_ENABLED=0 -race` exit `0`, `vendor/` omitted from `go list ./...`, malformed `go.mod` parse error. All outputs match the spec table.

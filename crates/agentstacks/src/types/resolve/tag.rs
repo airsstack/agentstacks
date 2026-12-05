@@ -178,6 +178,7 @@ mod tests {
                 "packs-guideline-python-v",
                 "1.0.0",
             ),
+            ("packs-guideline-go-v1.0.0", "packs-guideline-go-v", "1.0.0"),
             ("ext-claude-v1.2.0", "ext-claude-v", "1.2.0"),
             ("ext-musecode-v1.2.0", "ext-musecode-v", "1.2.0"),
             ("ext-opencode-v1.2.0", "ext-opencode-v", "1.2.0"),

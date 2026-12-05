@@ -194,7 +194,7 @@ empty list, or a value that is not a list of hook groups)`.
 The core's own skips (missing values, see [the extension API](ch06-01-extensions.md)) apply as for
 every extension.
 
-With the five official packs, these hooks are skipped: core's `session.end` message (H2) and the
+With the six official packs, these hooks are skipped: core's `session.end` message (H2) and the
 `agent.stop` handoff checks of core, sdlc and journal (H3). Core's other `agent.stop` hook, which
 lists no agents, renders. The two native hooks in the packs are for `claude` only.
 

@@ -77,12 +77,13 @@ pub fn official_major(url: &GitUrl, prefix: &str) -> Option<u64> {
 }
 
 /// The pack names the official repository holds under `packs/`.
-pub const OFFICIAL_PACKS: [&str; 5] = [
+pub const OFFICIAL_PACKS: [&str; 6] = [
     "core",
     "sdlc",
     "journal",
     "guideline-rust",
     "guideline-python",
+    "guideline-go",
 ];
 
 /// The tool names the official repository holds under `extensions/`.
@@ -91,7 +92,7 @@ pub const OFFICIAL_TOOLS: [&str; 3] = ["claude", "musecode", "opencode"];
 /// One per-artifact release stream: the tag prefix and the flag it serves.
 ///
 /// Packs resolve `packs-<name>-v*` tags, tools resolve `ext-<name>-v*` tags.
-/// The table is closed: eight official streams, and the retired `packs-v`
+/// The table is closed: nine official streams, and the retired `packs-v`
 /// bundle prefix is deliberately absent from it.
 ///
 /// # Examples
@@ -99,7 +100,7 @@ pub const OFFICIAL_TOOLS: [&str; 3] = ["claude", "musecode", "opencode"];
 /// ```
 /// use agentstacks::types::{Flag, Stream, STREAM_PREFIXES};
 ///
-/// assert_eq!(STREAM_PREFIXES.len(), 8);
+/// assert_eq!(STREAM_PREFIXES.len(), 9);
 /// assert_eq!(Stream::PREFIX_CORE, "packs-core-v");
 /// assert_eq!(Stream::PREFIX_CLAUDE, "ext-claude-v");
 /// assert!(STREAM_PREFIXES.iter().any(|stream| stream.flag() == Flag::Pack));
@@ -123,6 +124,8 @@ impl Stream {
     pub const PREFIX_GUIDELINE_RUST: &'static str = "packs-guideline-rust-v";
     /// The `packs/guideline-python` stream prefix.
     pub const PREFIX_GUIDELINE_PYTHON: &'static str = "packs-guideline-python-v";
+    /// The `packs/guideline-go` stream prefix.
+    pub const PREFIX_GUIDELINE_GO: &'static str = "packs-guideline-go-v";
     /// The `extensions/claude` stream prefix.
     pub const PREFIX_CLAUDE: &'static str = "ext-claude-v";
     /// The `extensions/musecode` stream prefix.
@@ -153,8 +156,8 @@ impl Stream {
     }
 }
 
-/// The eight per-artifact release streams, in pack then tool order.
-pub const STREAM_PREFIXES: [Stream; 8] = [
+/// The nine per-artifact release streams, in pack then tool order.
+pub const STREAM_PREFIXES: [Stream; 9] = [
     Stream {
         prefix: Stream::PREFIX_CORE,
         flag: Flag::Pack,
@@ -173,6 +176,10 @@ pub const STREAM_PREFIXES: [Stream; 8] = [
     },
     Stream {
         prefix: Stream::PREFIX_GUIDELINE_PYTHON,
+        flag: Flag::Pack,
+    },
+    Stream {
+        prefix: Stream::PREFIX_GUIDELINE_GO,
         flag: Flag::Pack,
     },
     Stream {
@@ -218,7 +225,7 @@ pub fn stream_prefix(flag: Flag, name: &str) -> Option<&'static str> {
 /// The major a stream tag must have on the official repository, or `None` when any major is accepted.
 ///
 /// It is the major of the `api` when `url` is the official repository and `prefix` is one of the
-/// eight stream prefixes, so a binary never moves to a release of a later `api`. The retired
+/// nine stream prefixes, so a binary never moves to a release of a later `api`. The retired
 /// `packs-v` bundle prefix is not a stream and keeps its own rule in [`official_major`].
 ///
 /// # Examples
@@ -471,7 +478,8 @@ mod tests {
                 "sdlc",
                 "journal",
                 "guideline-rust",
-                "guideline-python"
+                "guideline-python",
+                "guideline-go"
             ]
         );
         Ok(())
@@ -604,7 +612,7 @@ mod tests {
     }
 
     #[test]
-    fn stream_prefixes_map_all_eight_to_api_major() -> TestResult {
+    fn stream_prefixes_map_all_nine_to_api_major() -> TestResult {
         let official = GitUrl::new(OFFICIAL_REPOSITORY)?;
         for (flag, name, prefix) in [
             (Flag::Pack, "core", "packs-core-v"),
@@ -612,6 +620,7 @@ mod tests {
             (Flag::Pack, "journal", "packs-journal-v"),
             (Flag::Pack, "guideline-rust", "packs-guideline-rust-v"),
             (Flag::Pack, "guideline-python", "packs-guideline-python-v"),
+            (Flag::Pack, "guideline-go", "packs-guideline-go-v"),
             (Flag::Tool, "claude", "ext-claude-v"),
             (Flag::Tool, "musecode", "ext-musecode-v"),
             (Flag::Tool, "opencode", "ext-opencode-v"),
@@ -646,6 +655,7 @@ mod tests {
             "packs-journal-v",
             "packs-guideline-rust-v",
             "packs-guideline-python-v",
+            "packs-guideline-go-v",
             "ext-claude-v",
             "ext-musecode-v",
             "ext-opencode-v",
