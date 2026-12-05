@@ -65,7 +65,7 @@ Compute it the same way every time so all worktrees of one repo map to one store
    - `<hash8>` = first 8 hex chars of a hash of the absolute common-dir path, for collision safety.
      Computed from the full (unsanitized) path, so it keeps keys unique even if sanitization
      collapses distinct names.
-   - Example: `claudestacks-3f9a2c1b`.
+   - Example: `myproject-3f9a2c1b`.
 3. **No git repo** (command fails): fall back to hashing the absolute `cwd` (also `pwd -P`), key
    `<cwd-basename>-<hash8>`.
 

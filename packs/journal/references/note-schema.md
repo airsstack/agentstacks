@@ -1,4 +1,4 @@
-# claudestacks-journal note schema
+# journal note schema
 
 The single source of truth for the journal note contract. The index builder
 (`scripts/build-index.lua`) and every later phase that authors notes both
