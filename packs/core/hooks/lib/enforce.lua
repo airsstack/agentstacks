@@ -24,7 +24,7 @@ local regex = airsstack.regex
 
 local M = {}
 
-M.SENTINEL_PREFIX = "claudestacks-enforce-"
+M.SENTINEL_PREFIX = "agentstacks-enforce-"
 
 -- Seconds; a sentinel older than this is pruned rather than kept suppressing its rule forever.
 M.SENTINEL_MAX_AGE = 24 * 3600

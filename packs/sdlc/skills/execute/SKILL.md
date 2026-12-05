@@ -1,6 +1,6 @@
 ---
 name: execute
-description: Use when a chain has an approved plan to carry out — builds it through parallel claudestacks coder/reviewer spawns, never asks the author anything, re-proves nothing, and reports once at the end. Invoke by chain/plan reference (e.g. "execute 2026-08-24-webhook-reliability/01").
+description: Use when a chain has an approved plan to carry out — builds it through parallel core coder/reviewer spawns, never asks the author anything, re-proves nothing, and reports once at the end. Invoke by chain/plan reference (e.g. "execute 2026-08-24-webhook-reliability/01").
 ---
 
 # Execute
