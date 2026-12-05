@@ -10,8 +10,9 @@
 //!
 //! - [`Flag`]: which option or command the argument came from, for the refusal text and the noun it
 //!   uses.
-//! - [`OFFICIAL_REPOSITORY`], [`TAG_PREFIX`], [`OFFICIAL_PACKS`], [`OFFICIAL_TOOLS`]: the one place
-//!   the official source is named.
+//! - [`OFFICIAL_REPOSITORY`], [`TAG_PREFIX`], [`OFFICIAL_TOOLS`]: the one place
+//!   the official source is named; the official packs come from `packs/registry.toml`
+//!   (see [`official_packs`]).
 //! - [`official_major`], [`release_prefix`]: the rule that the official release tags keep the major
 //!   of the `api`, and the text of that prefix.
 //! - [`Argument`]: the result, either the official repository with the directory inside it, a
@@ -27,6 +28,7 @@
 //! names and turning duplicates into one key belong to the `init` flow.
 
 use std::fmt;
+use std::sync::LazyLock;
 
 use crate::types::api::API_MAJOR;
 use crate::types::project::GitUrl;
@@ -76,15 +78,146 @@ pub fn official_major(url: &GitUrl, prefix: &str) -> Option<u64> {
     (url.as_str() == OFFICIAL_REPOSITORY && prefix == TAG_PREFIX).then_some(API_MAJOR)
 }
 
-/// The pack names the official repository holds under `packs/`.
-pub const OFFICIAL_PACKS: [&str; 6] = [
-    "core",
-    "sdlc",
-    "journal",
-    "guideline-rust",
-    "guideline-python",
-    "guideline-go",
-];
+/// The embedded registry that names the official packs, in release order.
+///
+/// `packs/registry.toml` is the single source of truth for the official pack set. A missing file
+/// is a compile error, so a release without a registry never builds.
+const REGISTRY_TOML: &str = include_str!("../../../../packs/registry.toml");
+
+/// The registry path named in every registry refusal.
+const REGISTRY_PATH: &str = "packs/registry.toml";
+
+/// Parses registry text into the official pack names, in registry order.
+///
+/// Only a bad release can trigger a refusal, and the drift test guards every release, so every
+/// malformed shape fails the invariant with a `{REGISTRY_PATH}: …` message instead of threading
+/// a `Result` through [`classify`], [`stream_prefix`] and [`stream_major`].
+fn parse_registry(text: &str) -> Vec<String> {
+    let parsed: Result<toml::Table, toml::de::Error> = text.parse();
+    assert!(
+        parsed.is_ok(),
+        "{REGISTRY_PATH}: invalid TOML: {}",
+        parsed
+            .as_ref()
+            .err()
+            .map_or_else(String::new, ToString::to_string)
+    );
+    let table = parsed.ok().unwrap_or_default();
+    let schema = table.get("schema").and_then(toml::Value::as_integer);
+    assert!(
+        schema.is_some(),
+        "{REGISTRY_PATH}: schema must be an integer"
+    );
+    let schema = schema.unwrap_or_default();
+    assert!(
+        schema == 1,
+        "{REGISTRY_PATH}: unsupported schema {schema}, expected 1"
+    );
+    let packs = table.get("packs").and_then(toml::Value::as_array);
+    assert!(
+        packs.is_some(),
+        "{REGISTRY_PATH}: packs must be an array of strings"
+    );
+    let packs = packs.cloned().unwrap_or_default();
+    let mut names = Vec::with_capacity(packs.len());
+    for value in &packs {
+        let name = value.as_str();
+        assert!(
+            name.is_some(),
+            "{REGISTRY_PATH}: packs must be an array of strings"
+        );
+        let name = name.unwrap_or_default();
+        assert!(
+            !name.is_empty() && !name.chars().any(|c| c == '/' || c.is_whitespace()),
+            "{REGISTRY_PATH}: invalid pack name {name:?}"
+        );
+        assert!(
+            !names.contains(&name.to_owned()),
+            "{REGISTRY_PATH}: duplicate pack {name:?}"
+        );
+        names.push(name.to_owned());
+    }
+    assert!(!names.is_empty(), "{REGISTRY_PATH}: no packs listed");
+    for key in table.keys() {
+        assert!(
+            key == "schema" || key == "packs",
+            "{REGISTRY_PATH}: unknown key {key:?}"
+        );
+    }
+    names
+}
+
+/// The official pack names in registry order, leaked once so [`official_packs`] is `'static`.
+static REGISTRY_PACKS: LazyLock<Vec<&'static str>> = LazyLock::new(|| {
+    parse_registry(REGISTRY_TOML)
+        .into_iter()
+        .map(|name| -> &'static str { Box::leak(name.into_boxed_str()) })
+        .collect()
+});
+
+/// The official pack names the official repository holds under `packs/`, in release order.
+///
+/// Derived from `packs/registry.toml`: a new pack is one registry line plus its directory.
+///
+/// The registry also matches the `packs/` directories in both directions, so a pack is never
+/// listed without a directory and never shipped without a listing:
+///
+/// ```
+/// use agentstacks::types::shorthand::official_packs;
+///
+/// let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../packs");
+/// let mut dirs: Vec<String> = Vec::new();
+/// for entry in std::fs::read_dir(root)? {
+///     let entry = entry?;
+///     if entry.path().is_dir() {
+///         dirs.push(
+///             entry
+///                 .file_name()
+///                 .to_str()
+///                 .ok_or("non-UTF-8 pack dir")?
+///                 .to_owned(),
+///         );
+///     }
+/// }
+/// for name in official_packs() {
+///     assert!(
+///         dirs.contains(&name.to_string()),
+///         "packs/registry.toml lists {name} with no packs/{name} directory"
+///     );
+/// }
+/// for dir in &dirs {
+///     assert!(
+///         official_packs().contains(&dir.as_str()),
+///         "packs/{dir} has no packs/registry.toml entry"
+///     );
+/// }
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
+///
+/// The derived set equals the registry file in order and content, read back independently of the
+/// parse above:
+///
+/// ```
+/// use agentstacks::types::shorthand::official_packs;
+///
+/// let text = std::fs::read(concat!(
+///     env!("CARGO_MANIFEST_DIR"),
+///     "/../../packs/registry.toml"
+/// ))?;
+/// let text = String::from_utf8(text)?;
+/// let body = text.split_once('[').ok_or("no packs array")?.1;
+/// let body = body.split_once(']').ok_or("no packs array")?.0;
+/// let listed: Vec<&str> = body
+///     .split(',')
+///     .map(|part| part.trim().trim_matches('"'))
+///     .collect();
+/// assert!(official_packs().iter().copied().eq(listed));
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
+#[must_use]
+pub fn official_packs() -> &'static [&'static str] {
+    &REGISTRY_PACKS
+}
 
 /// The tool names the official repository holds under `extensions/`.
 pub const OFFICIAL_TOOLS: [&str; 3] = ["claude", "musecode", "opencode"];
@@ -92,7 +225,8 @@ pub const OFFICIAL_TOOLS: [&str; 3] = ["claude", "musecode", "opencode"];
 /// One per-artifact release stream: the tag prefix and the flag it serves.
 ///
 /// Packs resolve `packs-<name>-v*` tags, tools resolve `ext-<name>-v*` tags.
-/// The table is closed: nine official streams, and the retired `packs-v`
+/// The table is closed by derivation: one stream per registered pack plus the three tool
+/// streams, so a name the registry does not hold is not a stream. The retired `packs-v`
 /// bundle prefix is deliberately absent from it.
 ///
 /// # Examples
@@ -100,8 +234,7 @@ pub const OFFICIAL_TOOLS: [&str; 3] = ["claude", "musecode", "opencode"];
 /// ```
 /// use agentstacks::types::{Flag, Stream, STREAM_PREFIXES};
 ///
-/// assert_eq!(STREAM_PREFIXES.len(), 9);
-/// assert_eq!(Stream::PREFIX_CORE, "packs-core-v");
+/// assert!(STREAM_PREFIXES.iter().any(|stream| stream.prefix() == "packs-core-v"));
 /// assert_eq!(Stream::PREFIX_CLAUDE, "ext-claude-v");
 /// assert!(STREAM_PREFIXES.iter().any(|stream| stream.flag() == Flag::Pack));
 /// ```
@@ -114,18 +247,6 @@ pub struct Stream {
 }
 
 impl Stream {
-    /// The `packs/core` stream prefix.
-    pub const PREFIX_CORE: &'static str = "packs-core-v";
-    /// The `packs/sdlc` stream prefix.
-    pub const PREFIX_SDLC: &'static str = "packs-sdlc-v";
-    /// The `packs/journal` stream prefix.
-    pub const PREFIX_JOURNAL: &'static str = "packs-journal-v";
-    /// The `packs/guideline-rust` stream prefix.
-    pub const PREFIX_GUIDELINE_RUST: &'static str = "packs-guideline-rust-v";
-    /// The `packs/guideline-python` stream prefix.
-    pub const PREFIX_GUIDELINE_PYTHON: &'static str = "packs-guideline-python-v";
-    /// The `packs/guideline-go` stream prefix.
-    pub const PREFIX_GUIDELINE_GO: &'static str = "packs-guideline-go-v";
     /// The `extensions/claude` stream prefix.
     pub const PREFIX_CLAUDE: &'static str = "ext-claude-v";
     /// The `extensions/musecode` stream prefix.
@@ -156,45 +277,40 @@ impl Stream {
     }
 }
 
-/// The nine per-artifact release streams, in pack then tool order.
-pub const STREAM_PREFIXES: [Stream; 9] = [
-    Stream {
-        prefix: Stream::PREFIX_CORE,
-        flag: Flag::Pack,
-    },
-    Stream {
-        prefix: Stream::PREFIX_SDLC,
-        flag: Flag::Pack,
-    },
-    Stream {
-        prefix: Stream::PREFIX_JOURNAL,
-        flag: Flag::Pack,
-    },
-    Stream {
-        prefix: Stream::PREFIX_GUIDELINE_RUST,
-        flag: Flag::Pack,
-    },
-    Stream {
-        prefix: Stream::PREFIX_GUIDELINE_PYTHON,
-        flag: Flag::Pack,
-    },
-    Stream {
-        prefix: Stream::PREFIX_GUIDELINE_GO,
-        flag: Flag::Pack,
-    },
-    Stream {
-        prefix: Stream::PREFIX_CLAUDE,
-        flag: Flag::Tool,
-    },
-    Stream {
-        prefix: Stream::PREFIX_MUSECODE,
-        flag: Flag::Tool,
-    },
-    Stream {
-        prefix: Stream::PREFIX_OPENCODE,
-        flag: Flag::Tool,
-    },
-];
+/// The derived `packs-<name>-v` prefixes, materialized once as process-lifetime statics so
+/// [`stream_prefix`] keeps returning `Option<&'static str>` with no caller change.
+static PACK_PREFIXES: LazyLock<Vec<&'static str>> = LazyLock::new(|| {
+    REGISTRY_PACKS
+        .iter()
+        .map(|name| -> &'static str { Box::leak(format!("packs-{name}-v").into_boxed_str()) })
+        .collect()
+});
+
+/// The per-artifact release streams: one per registered pack, then the three tool streams.
+pub static STREAM_PREFIXES: LazyLock<Vec<Stream>> = LazyLock::new(|| {
+    REGISTRY_PACKS
+        .iter()
+        .zip(PACK_PREFIXES.iter().copied())
+        .map(|(_, prefix)| Stream {
+            prefix,
+            flag: Flag::Pack,
+        })
+        .chain([
+            Stream {
+                prefix: Stream::PREFIX_CLAUDE,
+                flag: Flag::Tool,
+            },
+            Stream {
+                prefix: Stream::PREFIX_MUSECODE,
+                flag: Flag::Tool,
+            },
+            Stream {
+                prefix: Stream::PREFIX_OPENCODE,
+                flag: Flag::Tool,
+            },
+        ])
+        .collect()
+});
 
 /// The stream prefix of an official name under a flag, or `None` for anything else.
 ///
@@ -225,7 +341,7 @@ pub fn stream_prefix(flag: Flag, name: &str) -> Option<&'static str> {
 /// The major a stream tag must have on the official repository, or `None` when any major is accepted.
 ///
 /// It is the major of the `api` when `url` is the official repository and `prefix` is one of the
-/// nine stream prefixes, so a binary never moves to a release of a later `api`. The retired
+/// release streams, so a binary never moves to a release of a later `api`. The retired
 /// `packs-v` bundle prefix is not a stream and keeps its own rule in [`official_major`].
 ///
 /// # Examples
@@ -276,9 +392,9 @@ impl Flag {
         }
     }
 
-    const fn official(self) -> &'static [&'static str] {
+    fn official(self) -> &'static [&'static str] {
         match self {
-            Self::Pack => &OFFICIAL_PACKS,
+            Self::Pack => official_packs(),
             Self::Tool | Self::Ext => &OFFICIAL_TOOLS,
         }
     }
@@ -465,23 +581,13 @@ mod tests {
 
     #[test]
     fn every_official_pack_name_is_accepted() -> TestResult {
-        for name in OFFICIAL_PACKS {
+        for name in official_packs() {
             let Argument::Official { subdir, .. } = accepted(Flag::Pack, name)? else {
                 return Err(format!("{name} is not official").into());
             };
             assert_eq!(subdir.as_str(), format!("packs/{name}"));
         }
-        assert_eq!(
-            OFFICIAL_PACKS,
-            [
-                "core",
-                "sdlc",
-                "journal",
-                "guideline-rust",
-                "guideline-python",
-                "guideline-go"
-            ]
-        );
+        assert!(!official_packs().is_empty());
         Ok(())
     }
 
@@ -612,23 +718,24 @@ mod tests {
     }
 
     #[test]
-    fn stream_prefixes_map_all_nine_to_api_major() -> TestResult {
+    fn stream_prefixes_map_every_stream_to_api_major() -> TestResult {
         let official = GitUrl::new(OFFICIAL_REPOSITORY)?;
+        for (name, prefix) in official_packs().iter().zip(PACK_PREFIXES.iter().copied()) {
+            assert_eq!(stream_prefix(Flag::Pack, name), Some(prefix));
+            assert_eq!(stream_major(&official, prefix), Some(API_MAJOR));
+        }
         for (flag, name, prefix) in [
-            (Flag::Pack, "core", "packs-core-v"),
-            (Flag::Pack, "sdlc", "packs-sdlc-v"),
-            (Flag::Pack, "journal", "packs-journal-v"),
-            (Flag::Pack, "guideline-rust", "packs-guideline-rust-v"),
-            (Flag::Pack, "guideline-python", "packs-guideline-python-v"),
-            (Flag::Pack, "guideline-go", "packs-guideline-go-v"),
-            (Flag::Tool, "claude", "ext-claude-v"),
-            (Flag::Tool, "musecode", "ext-musecode-v"),
-            (Flag::Tool, "opencode", "ext-opencode-v"),
+            (Flag::Tool, "claude", Stream::PREFIX_CLAUDE),
+            (Flag::Tool, "musecode", Stream::PREFIX_MUSECODE),
+            (Flag::Tool, "opencode", Stream::PREFIX_OPENCODE),
         ] {
             assert_eq!(stream_prefix(flag, name), Some(prefix));
             assert_eq!(stream_major(&official, prefix), Some(API_MAJOR));
         }
-        assert_eq!(stream_prefix(Flag::Ext, "claude"), Some("ext-claude-v"));
+        assert_eq!(
+            stream_prefix(Flag::Ext, "claude"),
+            Some(Stream::PREFIX_CLAUDE)
+        );
         Ok(())
     }
 
@@ -649,19 +756,85 @@ mod tests {
     #[test]
     fn git_suffix_is_third_party() -> TestResult {
         let suffixed = GitUrl::new("https://github.com/airsstack/agentstacks.git")?;
-        for prefix in [
-            "packs-core-v",
-            "packs-sdlc-v",
-            "packs-journal-v",
-            "packs-guideline-rust-v",
-            "packs-guideline-python-v",
-            "packs-guideline-go-v",
-            "ext-claude-v",
-            "ext-musecode-v",
-            "ext-opencode-v",
-        ] {
-            assert_eq!(stream_major(&suffixed, prefix), None);
+        for stream in STREAM_PREFIXES.iter() {
+            assert_eq!(stream_major(&suffixed, stream.prefix()), None);
         }
+        Ok(())
+    }
+
+    fn rejection(text: &str) -> Result<String, Box<dyn std::error::Error>> {
+        match std::panic::catch_unwind(|| parse_registry(text)) {
+            Ok(_) => Err("malformed registry was accepted".into()),
+            Err(payload) => Ok(payload
+                .downcast_ref::<String>()
+                .cloned()
+                .ok_or("panic payload was not a String")?),
+        }
+    }
+
+    #[test]
+    fn registry_rejects_each_malformed_shape() -> TestResult {
+        for (text, message) in [
+            (
+                "packs = [\"core\"]\n",
+                "packs/registry.toml: schema must be an integer",
+            ),
+            (
+                "schema = \"1\"\npacks = [\"core\"]\n",
+                "packs/registry.toml: schema must be an integer",
+            ),
+            (
+                "schema = 2\npacks = [\"core\"]\n",
+                "packs/registry.toml: unsupported schema 2, expected 1",
+            ),
+            (
+                "schema = 1\n",
+                "packs/registry.toml: packs must be an array of strings",
+            ),
+            (
+                "schema = 1\npacks = \"core\"\n",
+                "packs/registry.toml: packs must be an array of strings",
+            ),
+            (
+                "schema = 1\npacks = [\"core\", 7]\n",
+                "packs/registry.toml: packs must be an array of strings",
+            ),
+            (
+                "schema = 1\npacks = []\n",
+                "packs/registry.toml: no packs listed",
+            ),
+            (
+                "schema = 1\npacks = [\"\"]\n",
+                "packs/registry.toml: invalid pack name \"\"",
+            ),
+            (
+                "schema = 1\npacks = [\"  \"]\n",
+                "packs/registry.toml: invalid pack name \"  \"",
+            ),
+            (
+                "schema = 1\npacks = [\"a/b\"]\n",
+                "packs/registry.toml: invalid pack name \"a/b\"",
+            ),
+            (
+                "schema = 1\npacks = [\"a b\"]\n",
+                "packs/registry.toml: invalid pack name \"a b\"",
+            ),
+            (
+                "schema = 1\npacks = [\"core\", \"core\"]\n",
+                "packs/registry.toml: duplicate pack \"core\"",
+            ),
+            (
+                "schema = 1\npacks = [\"core\"]\nextra = 1\n",
+                "packs/registry.toml: unknown key \"extra\"",
+            ),
+        ] {
+            assert_eq!(rejection(text)?.as_str(), message);
+        }
+        let toml = rejection("not = [valid\n")?;
+        assert!(
+            toml.starts_with("packs/registry.toml: invalid TOML: "),
+            "{toml}"
+        );
         Ok(())
     }
 

@@ -1,0 +1,2 @@
+schema = 1
+packs = ["core", "sdlc", "journal", "guideline-rust", "guideline-python", "guideline-go"]

@@ -164,21 +164,13 @@ mod tests {
 
     #[test]
     fn splits_every_stream_shape() -> TestResult {
+        for name in crate::types::shorthand::official_packs() {
+            let tag = format!("packs-{name}-v1.0.0");
+            let split = TagVersion::split(&GitTag::new(&tag)?).ok_or("no split")?;
+            assert_eq!(split.prefix, format!("packs-{name}-v"));
+            assert_eq!(split.version, PackVersion::new("1.0.0")?);
+        }
         for (tag, prefix, version) in [
-            ("packs-core-v1.0.1", "packs-core-v", "1.0.1"),
-            ("packs-sdlc-v1.1.0", "packs-sdlc-v", "1.1.0"),
-            ("packs-journal-v1.0.0", "packs-journal-v", "1.0.0"),
-            (
-                "packs-guideline-rust-v1.0.0",
-                "packs-guideline-rust-v",
-                "1.0.0",
-            ),
-            (
-                "packs-guideline-python-v1.0.0",
-                "packs-guideline-python-v",
-                "1.0.0",
-            ),
-            ("packs-guideline-go-v1.0.0", "packs-guideline-go-v", "1.0.0"),
             ("ext-claude-v1.2.0", "ext-claude-v", "1.2.0"),
             ("ext-musecode-v1.2.0", "ext-musecode-v", "1.2.0"),
             ("ext-opencode-v1.2.0", "ext-opencode-v", "1.2.0"),
