@@ -224,3 +224,29 @@ b.test("test-doc", {
   run = { "cargo", "test", "--workspace", "--all-features", "--doc" },
   env = cargo_env,
 })
+
+-- Release binaries: the shipped artifacts, built with the same profile dist
+-- archives (`dist build` passes --profile dist). One tarball per triple from
+-- dist-workspace.toml; cross triples need their std installed
+-- (rustup target add <triple>). dist keeps plan, publish and attestations
+-- until these prove byte-identical against its archives.
+local release_inputs = { cargo_files, member_manifests, rs_files, embedded_assets }
+
+for _, triple in ipairs({
+  "aarch64-apple-darwin",
+  "aarch64-unknown-linux-gnu",
+  "aarch64-unknown-linux-musl",
+  "x86_64-apple-darwin",
+  "x86_64-unknown-linux-gnu",
+  "x86_64-unknown-linux-musl",
+}) do
+  b.target("release-" .. triple .. ".tar.gz", {
+    inputs = release_inputs,
+    run = {
+      "sh", "-c",
+      "cargo build --profile dist --target " .. triple .. " -p agentstacks-cli -p claudevs-cli --bins"
+        .. " && tar -czf $out -C target/" .. triple .. "/dist agentstacks claudevs",
+    },
+    env = cargo_env,
+  })
+end
