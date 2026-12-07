@@ -37,3 +37,7 @@ rustc-ice-*.txt
 
 # The book's build output. Pages builds its own copy; nothing built is committed.
 book/book/
+
+# buildl sidecar (option A): sandbox outputs + state. Nothing built is committed.
+out/
+.buildl/
