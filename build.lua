@@ -34,3 +34,55 @@ b.test("lua-check-extensions", {
   run = { "airsl", "check", "extensions" },
   env = cargo_env,
 })
+
+b.test("doc", {
+  inputs = { cargo_files, member_manifests, rs_files, embedded_assets, "packs/registry.toml" },
+  run = { "cargo", "doc", "--workspace", "--all-features", "--no-deps" },
+  env = { HOME = "unkeyed", PATH = "unkeyed", RUSTDOCFLAGS = "key" },
+})
+
+-- Integration tests read extensions/ and packs/ at runtime and keep their own
+-- fixture trees under crates/**/tests/fixtures. All three are inputs
+-- (one level deep: buildl splices one nested list, not two).
+
+b.test("test", {
+  inputs = {
+    cargo_files,
+    member_manifests,
+    rs_files,
+    embedded_assets,
+    "packs/registry.toml",
+    -- Tests read the gate definition itself (Makefile.toml) at runtime.
+    "Makefile.toml",
+    b.sources("extensions/**/*"),
+    b.sources("packs/**/*"),
+    b.sources("crates/**/tests/fixtures/**/*"),
+    b.sources("crates/**/tests/corpus/**/*"),
+    b.sources("crates/**/tests/opencode-check/**/*"),
+    b.sources("crates/**/tests/musecode-check/**/*"),
+    b.sources("crates/claudevs/examples/**/*"),
+  },
+  run = { "cargo", "test", "--workspace", "--all-targets", "--all-features" },
+  env = cargo_env,
+})
+
+-- Doctests run the same library code as the unit tests, so they get the same inputs.
+b.test("test-doc", {
+  inputs = {
+    cargo_files,
+    member_manifests,
+    rs_files,
+    embedded_assets,
+    "packs/registry.toml",
+    "Makefile.toml",
+    b.sources("extensions/**/*"),
+    b.sources("packs/**/*"),
+    b.sources("crates/**/tests/fixtures/**/*"),
+    b.sources("crates/**/tests/corpus/**/*"),
+    b.sources("crates/**/tests/opencode-check/**/*"),
+    b.sources("crates/**/tests/musecode-check/**/*"),
+    b.sources("crates/claudevs/examples/**/*"),
+  },
+  run = { "cargo", "test", "--workspace", "--all-features", "--doc" },
+  env = cargo_env,
+})

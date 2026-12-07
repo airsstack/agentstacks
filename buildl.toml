@@ -7,8 +7,8 @@ config = 1
 # Sidecar (option A): cargo-make stays canonical; these targets mirror dod steps.
 # No plugins: plain cargo/airsl commands, no network, nothing to fetch.
 [ceiling]
-proc.run = ["cargo", "rustc", "airsl"]
-env.read = ["HOME", "PATH"]
+proc.run = ["cargo", "rustc", "airsl", "git"]
+env.read = ["HOME", "PATH", "RUSTDOCFLAGS"]
 env.unkeyed = ["HOME", "PATH"]
 fs.read = ["."]
 fs.write = ["out", ".buildl"]
