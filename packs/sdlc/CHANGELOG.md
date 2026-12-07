@@ -6,6 +6,14 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0/): the version
 moves if and only if the pack's shipped content changed. Each release is
 tagged `packs-sdlc-v<version>`.
 
+## [1.1.2] - 2026-12-07
+
+### Added
+
+- The fingerprint gate: `scripts/fingerprint_gate.lua` asserts
+  `scripts/fingerprint.sh` prints what `lib/fingerprint.lua` computes, over
+  fixed fixtures and both hash branches.
+
 ## [1.1.1] - 2026-12-05
 
 ### Changed
@@ -24,6 +32,7 @@ First per-stream release.
   migration that heals existing checkouts and leaves in-flight sessions
   working.
 
-[Unreleased]: https://github.com/airsstack/agentstacks/compare/packs-sdlc-v1.1.1...HEAD
+[Unreleased]: https://github.com/airsstack/agentstacks/compare/packs-sdlc-v1.1.2...HEAD
+[1.1.2]: https://github.com/airsstack/agentstacks/tree/packs-sdlc-v1.1.2
 [1.1.1]: https://github.com/airsstack/agentstacks/tree/packs-sdlc-v1.1.1
 [1.1.0]: https://github.com/airsstack/agentstacks/tree/packs-sdlc-v1.1.0
