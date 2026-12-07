@@ -161,6 +161,49 @@ jobs:
         env:
           AGENTSTACKS_REQUIRE_AIRSL: "1"
 
+  # Build parity: the release tarballs buildl declares get built on every run,
+  # so the build lanes prove themselves like the gate does. Host triple only:
+  # cross triples need their std installed, and dist keeps shipping until
+  # these prove byte-identical. Non-blocking until that proof lands.
+  build-parity:
+    name: Build parity (non-blocking)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v5
+
+      # Same pinned toolchain as `dod`: buildl shells out to the same cargo.
+      - name: Install the pinned Rust toolchain
+        run: |
+          rustup toolchain install
+          rustup show
+          cargo --version
+
+      - name: Cache cargo registry and target dir
+        uses: Swatinem/rust-cache@v2
+
+      # Same binary as `dod`, same pin.
+      - name: Install buildl
+        run: cargo install buildl-cli --version 0.3.1
+
+      # The shipped binaries, built by buildl with the dist profile. Lists the
+      # tarball so the log proves both binaries are inside.
+      - name: buildl build release tarball (host triple)
+        run: |
+          buildl build release-x86_64-unknown-linux-gnu.tar.gz
+          tar -tzf out/release-x86_64-unknown-linux-gnu.tar.gz | sort | tee "$RUNNER_TEMP/tarball.txt"
+          grep -qx agentstacks "$RUNNER_TEMP/tarball.txt"
+          grep -qx claudevs "$RUNNER_TEMP/tarball.txt"
+
+      - name: Upload the buildl tarball
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: buildl-release-tarball
+          path: out/release-x86_64-unknown-linux-gnu.tar.gz
+          retention-days: 30
+
   release-readiness:
     name: Manifest discipline
     runs-on: ubuntu-latest
