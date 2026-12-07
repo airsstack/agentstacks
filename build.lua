@@ -1,6 +1,6 @@
 -- Sidecar (option A): mirrors of cargo-make dod steps. cargo-make stays canonical.
--- lua gates (fingerprint, text, api-0, pin) run here as Lua under airsl; the
--- airsl check/test lanes still follow.
+-- lua task: gates (fingerprint, text, api-0, pin) plus the airsl check/test
+-- lanes, all as Lua under airsl. Next: the CI parity job.
 local b = buildl
 
 local cargo_env = { HOME = "unkeyed", PATH = "unkeyed" }
@@ -16,6 +16,24 @@ local ext_manifests = b.sources("extensions/**/extension.toml")
 -- Files the Rust code embeds at compile time via include_str!/include_bytes!.
 -- Clippy (and later test/doc) compiles that code, so the sandbox needs them.
 local embedded_assets = b.sources("crates/agentstacks/assets/**/*")
+-- Shared walks: one sources() call walks once, so targets with identical
+-- input trees reuse the same value instead of walking the tree again.
+local book_src = b.sources("book/src/**/*")
+local packs_all = b.sources("packs/**/*")
+local packs_lua = b.sources("packs/**/*.lua")
+local extensions_all = b.sources("extensions/**/*")
+local crates_all = b.sources("crates/**/*")
+local crates_fixtures = b.sources("crates/**/tests/fixtures/**/*")
+local crates_corpus = b.sources("crates/**/tests/corpus/**/*")
+local crates_opencode = b.sources("crates/**/tests/opencode-check/**/*")
+local crates_musecode = b.sources("crates/**/tests/musecode-check/**/*")
+local claudevs_examples = b.sources("crates/claudevs/examples/**/*")
+local conformance_all = b.sources("crates/agentstacks/assets/conformance/**/*")
+local conformance_lua = b.sources("crates/agentstacks/assets/conformance/**/*.lua")
+local release_all = b.sources("scripts/release/**/*")
+local release_lua = b.sources("scripts/release/**/*.lua")
+local opencode_lua = b.sources("crates/agentstacks-cli/tests/opencode-check/**/*.lua")
+local musecode_lua = b.sources("crates/agentstacks-cli/tests/musecode-check/**/*.lua")
 
 b.test("fmt-check", {
   inputs = { cargo_files, member_manifests, rs_files },
@@ -36,7 +54,7 @@ b.target("book.tgz", {
     "book/book.toml",
     "book/mermaid-init.js",
     "book/mermaid.min.js",
-    b.sources("book/src/**/*"),
+    book_src,
     -- Chapters include pack READMEs and the Lua runtime verbatim.
     b.sources("packs/*/README.md"),
     "crates/agentstacks/assets/runtime.lua",
@@ -77,7 +95,7 @@ b.test("fingerprint", {
 -- plugin-qualified names, and no bare or tool-specific names. A Lua scan of
 -- packs/; same 4 verdicts as the `lua` task in Makefile.toml.
 b.test("text-gates", {
-  inputs = { "scripts/gates/text_gates.lua", b.sources("packs/**/*") },
+  inputs = { "scripts/gates/text_gates.lua", packs_all },
   run = { "airsl", "run", "--policy", "confined", "--allow-read", ".", "--allow-exec", "grep", "scripts/gates/text_gates.lua" },
   env = cargo_env,
 })
@@ -94,10 +112,10 @@ b.test("api-0-gate", {
     "book/book.toml",
     "book/mermaid-init.js",
     "book/mermaid.min.js",
-    b.sources("book/src/**/*"),
-    b.sources("crates/**/*"),
-    b.sources("extensions/**/*"),
-    b.sources("packs/**/*"),
+    book_src,
+    crates_all,
+    extensions_all,
+    packs_all,
   },
   run = { "airsl", "run", "--policy", "confined", "--allow-read", ".", "--allow-exec", "grep", "scripts/gates/api_zero.lua" },
   env = cargo_env,
@@ -112,6 +130,69 @@ b.test("pin-gate", {
     ".github/workflows/release-artifact.yml",
   },
   run = { "airsl", "run", "--policy", "confined", "--allow-read", ".", "scripts/gates/pin.lua" },
+  env = cargo_env,
+})
+
+-- The airsl check lanes: compile every Lua file under each path. Read-only.
+b.test("lua-check-packs", {
+  inputs = { packs_lua },
+  run = { "airsl", "check", "packs" },
+  env = cargo_env,
+})
+
+b.test("lua-check-conformance", {
+  inputs = { conformance_lua },
+  run = { "airsl", "check", "crates/agentstacks/assets/conformance" },
+  env = cargo_env,
+})
+
+b.test("lua-check-release", {
+  inputs = { release_lua },
+  run = { "airsl", "check", "scripts/release" },
+  env = cargo_env,
+})
+
+b.test("lua-check-opencode", {
+  inputs = { opencode_lua },
+  run = { "airsl", "check", "crates/agentstacks-cli/tests/opencode-check/pack" },
+  env = cargo_env,
+})
+
+b.test("lua-check-musecode", {
+  inputs = { musecode_lua },
+  run = { "airsl", "check", "crates/agentstacks-cli/tests/musecode-check/pack" },
+  env = cargo_env,
+})
+
+-- The airsl test lanes: run the Lua tests. Packs and release tests keep the
+-- Makefile's grants, scoped to the sandbox: they write fixtures to the
+-- system temp folder and try real git through pcall(proc.run). TMPDIR is
+-- pinned to /tmp so the granted folder is the same on every machine (the
+-- Makefile lane grants $TMPDIR); sh only pins the variable, all logic stays
+-- in Lua.
+local test_airsl = "airsl test --policy confined --allow-read . --allow-read /tmp --allow-write /tmp --allow-exec git"
+
+b.test("lua-test-extensions", {
+  inputs = { ext_lua, ext_manifests },
+  run = { "airsl", "test", "extensions" },
+  env = cargo_env,
+})
+
+b.test("lua-test-packs", {
+  inputs = { packs_all },
+  run = { "sh", "-c", "TMPDIR=/tmp exec " .. test_airsl .. " packs" },
+  env = cargo_env,
+})
+
+b.test("lua-test-conformance", {
+  inputs = { conformance_all },
+  run = { "airsl", "test", "crates/agentstacks/assets/conformance" },
+  env = cargo_env,
+})
+
+b.test("lua-test-release", {
+  inputs = { release_all },
+  run = { "sh", "-c", "TMPDIR=/tmp exec " .. test_airsl .. " scripts/release" },
   env = cargo_env,
 })
 
@@ -134,13 +215,13 @@ b.test("test", {
     "packs/registry.toml",
     -- Tests read the gate definition itself (Makefile.toml) at runtime.
     "Makefile.toml",
-    b.sources("extensions/**/*"),
-    b.sources("packs/**/*"),
-    b.sources("crates/**/tests/fixtures/**/*"),
-    b.sources("crates/**/tests/corpus/**/*"),
-    b.sources("crates/**/tests/opencode-check/**/*"),
-    b.sources("crates/**/tests/musecode-check/**/*"),
-    b.sources("crates/claudevs/examples/**/*"),
+    extensions_all,
+    packs_all,
+    crates_fixtures,
+    crates_corpus,
+    crates_opencode,
+    crates_musecode,
+    claudevs_examples,
   },
   run = { "cargo", "test", "--workspace", "--all-targets", "--all-features" },
   env = cargo_env,
@@ -155,13 +236,13 @@ b.test("test-doc", {
     embedded_assets,
     "packs/registry.toml",
     "Makefile.toml",
-    b.sources("extensions/**/*"),
-    b.sources("packs/**/*"),
-    b.sources("crates/**/tests/fixtures/**/*"),
-    b.sources("crates/**/tests/corpus/**/*"),
-    b.sources("crates/**/tests/opencode-check/**/*"),
-    b.sources("crates/**/tests/musecode-check/**/*"),
-    b.sources("crates/claudevs/examples/**/*"),
+    extensions_all,
+    packs_all,
+    crates_fixtures,
+    crates_corpus,
+    crates_opencode,
+    crates_musecode,
+    claudevs_examples,
   },
   run = { "cargo", "test", "--workspace", "--all-features", "--doc" },
   env = cargo_env,
