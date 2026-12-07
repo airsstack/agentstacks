@@ -1,6 +1,7 @@
 -- Sidecar (option A): mirrors of cargo-make dod steps. cargo-make stays canonical.
 -- lua task: gates (fingerprint, text, api-0, pin) plus the airsl check/test
--- lanes, all as Lua under airsl. Next: the CI parity job.
+-- lanes, all as Lua under airsl. Lanes share helpers and input lists; gates
+-- stay explicit, one block each.
 local b = buildl
 
 local cargo_env = { HOME = "unkeyed", PATH = "unkeyed" }
@@ -34,6 +35,57 @@ local release_all = b.sources("scripts/release/**/*")
 local release_lua = b.sources("scripts/release/**/*.lua")
 local opencode_lua = b.sources("crates/agentstacks-cli/tests/opencode-check/**/*.lua")
 local musecode_lua = b.sources("crates/agentstacks-cli/tests/musecode-check/**/*.lua")
+local gates_lua = b.sources("scripts/gates/**/*.lua")
+
+-- Shared input lists: targets with identical input trees reuse one value.
+local cargo_inputs = { cargo_files, member_manifests, rs_files, embedded_assets, "packs/registry.toml" }
+
+-- Integration tests read extensions/ and packs/ at runtime, keep their own
+-- fixture trees under crates/**/tests/fixtures, and read the gate definition
+-- itself (Makefile.toml). One flat list: buildl splices one nested level.
+local integration_inputs = {
+  cargo_files,
+  member_manifests,
+  rs_files,
+  embedded_assets,
+  "packs/registry.toml",
+  "Makefile.toml",
+  -- packs.rs reads the gate-4 pattern from the shared Lua gate at runtime.
+  "scripts/gates/text_gates.lua",
+  extensions_all,
+  packs_all,
+  crates_fixtures,
+  crates_corpus,
+  crates_opencode,
+  crates_musecode,
+  claudevs_examples,
+}
+
+-- Packs and release Lua tests write fixtures to the system temp folder and
+-- try real git through pcall(proc.run). TMPDIR is pinned to /tmp so the
+-- granted folder is the same on every machine (the Makefile lane grants
+-- $TMPDIR); sh only pins the variable, all logic stays in Lua.
+local test_airsl = "airsl test --policy confined --allow-read . --allow-read /tmp --allow-write /tmp --allow-exec git"
+
+-- Lane helpers: each row declares the same label, inputs, run and env as the
+-- block it replaces, in table order. Adding a lane means adding a row.
+local function check_lane(name, inputs, dir)
+  b.test(name, {
+    inputs = inputs,
+    run = { "airsl", "check", dir },
+    env = cargo_env,
+  })
+end
+
+local function test_lane(name, inputs, dir, needs_tmp)
+  local run
+  if needs_tmp then
+    run = { "sh", "-c", "TMPDIR=/tmp exec " .. test_airsl .. " " .. dir }
+  else
+    run = { "airsl", "test", dir }
+  end
+  b.test(name, { inputs = inputs, run = run, env = cargo_env })
+end
 
 b.test("fmt-check", {
   inputs = { cargo_files, member_manifests, rs_files },
@@ -42,7 +94,7 @@ b.test("fmt-check", {
 })
 
 b.test("clippy", {
-  inputs = { cargo_files, member_manifests, rs_files, embedded_assets, "packs/registry.toml" },
+  inputs = cargo_inputs,
   run = { "cargo", "clippy", "--workspace", "--all-targets", "--all-features", "--", "-D", "warnings" },
   env = cargo_env,
 })
@@ -63,11 +115,20 @@ b.target("book.tgz", {
   env = cargo_env,
 })
 
-b.test("lua-check-extensions", {
-  inputs = { ext_lua, ext_manifests },
-  run = { "airsl", "check", "extensions" },
-  env = cargo_env,
-})
+-- The airsl check lanes, one row each: compile every Lua file under the path.
+-- Read-only. `lua-check-extensions` also takes the manifests: the check reads
+-- the whole directory, code and manifests alike.
+for _, lane in ipairs({
+  { "lua-check-extensions", { ext_lua, ext_manifests }, "extensions" },
+  { "lua-check-packs", { packs_lua }, "packs" },
+  { "lua-check-conformance", { conformance_lua }, "crates/agentstacks/assets/conformance" },
+  { "lua-check-release", { release_lua }, "scripts/release" },
+  { "lua-check-opencode", { opencode_lua }, "crates/agentstacks-cli/tests/opencode-check/pack" },
+  { "lua-check-musecode", { musecode_lua }, "crates/agentstacks-cli/tests/musecode-check/pack" },
+  { "lua-check-gates", { gates_lua }, "scripts/gates" },
+}) do
+  check_lane(lane[1], lane[2], lane[3])
+end
 
 -- The fingerprint gate: packs/sdlc/scripts/fingerprint.sh must print exactly
 -- what lib/fingerprint.lua computes. Same 8 literals as the `lua` task in
@@ -133,117 +194,32 @@ b.test("pin-gate", {
   env = cargo_env,
 })
 
--- The airsl check lanes: compile every Lua file under each path. Read-only.
-b.test("lua-check-packs", {
-  inputs = { packs_lua },
-  run = { "airsl", "check", "packs" },
-  env = cargo_env,
-})
-
-b.test("lua-check-conformance", {
-  inputs = { conformance_lua },
-  run = { "airsl", "check", "crates/agentstacks/assets/conformance" },
-  env = cargo_env,
-})
-
-b.test("lua-check-release", {
-  inputs = { release_lua },
-  run = { "airsl", "check", "scripts/release" },
-  env = cargo_env,
-})
-
-b.test("lua-check-opencode", {
-  inputs = { opencode_lua },
-  run = { "airsl", "check", "crates/agentstacks-cli/tests/opencode-check/pack" },
-  env = cargo_env,
-})
-
-b.test("lua-check-musecode", {
-  inputs = { musecode_lua },
-  run = { "airsl", "check", "crates/agentstacks-cli/tests/musecode-check/pack" },
-  env = cargo_env,
-})
-
--- The airsl test lanes: run the Lua tests. Packs and release tests keep the
--- Makefile's grants, scoped to the sandbox: they write fixtures to the
--- system temp folder and try real git through pcall(proc.run). TMPDIR is
--- pinned to /tmp so the granted folder is the same on every machine (the
--- Makefile lane grants $TMPDIR); sh only pins the variable, all logic stays
--- in Lua.
-local test_airsl = "airsl test --policy confined --allow-read . --allow-read /tmp --allow-write /tmp --allow-exec git"
-
-b.test("lua-test-extensions", {
-  inputs = { ext_lua, ext_manifests },
-  run = { "airsl", "test", "extensions" },
-  env = cargo_env,
-})
-
-b.test("lua-test-packs", {
-  inputs = { packs_all },
-  run = { "sh", "-c", "TMPDIR=/tmp exec " .. test_airsl .. " packs" },
-  env = cargo_env,
-})
-
-b.test("lua-test-conformance", {
-  inputs = { conformance_all },
-  run = { "airsl", "test", "crates/agentstacks/assets/conformance" },
-  env = cargo_env,
-})
-
-b.test("lua-test-release", {
-  inputs = { release_all },
-  run = { "sh", "-c", "TMPDIR=/tmp exec " .. test_airsl .. " scripts/release" },
-  env = cargo_env,
-})
+-- The airsl test lanes, one row each: run the Lua tests. The `true` rows are
+-- the packs and release suites, which keep the Makefile's temp-folder grants.
+for _, lane in ipairs({
+  { "lua-test-extensions", { ext_lua, ext_manifests }, "extensions", false },
+  { "lua-test-packs", { packs_all }, "packs", true },
+  { "lua-test-conformance", { conformance_all }, "crates/agentstacks/assets/conformance", false },
+  { "lua-test-release", { release_all }, "scripts/release", true },
+}) do
+  test_lane(lane[1], lane[2], lane[3], lane[4])
+end
 
 b.test("doc", {
-  inputs = { cargo_files, member_manifests, rs_files, embedded_assets, "packs/registry.toml" },
+  inputs = cargo_inputs,
   run = { "cargo", "doc", "--workspace", "--all-features", "--no-deps" },
   env = { HOME = "unkeyed", PATH = "unkeyed", RUSTDOCFLAGS = "key" },
 })
 
--- Integration tests read extensions/ and packs/ at runtime and keep their own
--- fixture trees under crates/**/tests/fixtures. All three are inputs
--- (one level deep: buildl splices one nested list, not two).
-
+-- Doctests run the same library code as the unit tests: one shared list.
 b.test("test", {
-  inputs = {
-    cargo_files,
-    member_manifests,
-    rs_files,
-    embedded_assets,
-    "packs/registry.toml",
-    -- Tests read the gate definition itself (Makefile.toml) at runtime.
-    "Makefile.toml",
-    extensions_all,
-    packs_all,
-    crates_fixtures,
-    crates_corpus,
-    crates_opencode,
-    crates_musecode,
-    claudevs_examples,
-  },
+  inputs = integration_inputs,
   run = { "cargo", "test", "--workspace", "--all-targets", "--all-features" },
   env = cargo_env,
 })
 
--- Doctests run the same library code as the unit tests, so they get the same inputs.
 b.test("test-doc", {
-  inputs = {
-    cargo_files,
-    member_manifests,
-    rs_files,
-    embedded_assets,
-    "packs/registry.toml",
-    "Makefile.toml",
-    extensions_all,
-    packs_all,
-    crates_fixtures,
-    crates_corpus,
-    crates_opencode,
-    crates_musecode,
-    claudevs_examples,
-  },
+  inputs = integration_inputs,
   run = { "cargo", "test", "--workspace", "--all-features", "--doc" },
   env = cargo_env,
 })
