@@ -24,6 +24,7 @@ use std::path::Path;
 use std::sync::{Arc, mpsc};
 use std::time::Duration;
 
+use airsl::description::{Function, LuaType, ModuleDescription};
 use airsl::mlua::{self, Lua, Table, Value};
 use airsl::{Engine, HostModule, InstallContext, ModuleName, Script};
 use serde_json::{Value as Json, json};
@@ -299,6 +300,50 @@ impl HostModule for Probe {
     ) -> airsl::Result<()> {
         self.fill(lua, table)
             .map_err(|error| airsl::Error::lua("probe", error))
+    }
+
+    fn describe(&self) -> airsl::Result<ModuleDescription> {
+        ModuleDescription::builder("Test helpers for the host sandbox.")
+            .function(
+                Function::new(
+                    "where",
+                    "Reports the caller's location as a refusal would show it.",
+                )
+                .returns(LuaType::STRING),
+            )
+            .function(
+                Function::new(
+                    "origin",
+                    "Reports the caller's location and site, joined by a bar.",
+                )
+                .returns(LuaType::STRING),
+            )
+            .function(
+                Function::new("module", "Runs Lua source as the chunk at a path.")
+                    .param("source", LuaType::STRING, "The source to run.")
+                    .param(
+                        "path",
+                        LuaType::STRING,
+                        "The chunk name, without the at sign.",
+                    )
+                    .returns(LuaType::ANY),
+            )
+            .function(
+                Function::new(
+                    "raise_recorded",
+                    "Raises a recorded refusal carrying a message.",
+                )
+                .param("text", LuaType::STRING, "The refusal message.")
+                .returns(LuaType::NIL),
+            )
+            .function(
+                Function::new(
+                    "raise_ordinary",
+                    "Raises an ordinary required-field refusal.",
+                )
+                .returns(LuaType::NIL),
+            )
+            .build()
     }
 }
 
