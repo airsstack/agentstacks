@@ -230,7 +230,9 @@ b.test("test-doc", {
 -- dist-workspace.toml; cross triples need their std installed
 -- (rustup target add <triple>). dist keeps plan, publish and attestations
 -- until these prove byte-identical against its archives.
-local release_inputs = { cargo_files, member_manifests, rs_files, embedded_assets }
+-- `packs/registry.toml` is embedded at compile time (shorthand.rs), like the
+-- assets: leave it out and the sandbox compile fails on include_str!.
+local release_inputs = { cargo_files, member_manifests, rs_files, embedded_assets, "packs/registry.toml" }
 
 for _, triple in ipairs({
   "aarch64-apple-darwin",
