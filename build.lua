@@ -29,6 +29,22 @@ b.test("clippy", {
   env = cargo_env,
 })
 
+-- The first real build: the book site packed into one archive. buildl outputs
+-- are files under out/, so a whole site tree becomes a single tarball.
+b.target("book.tgz", {
+  inputs = {
+    "book/book.toml",
+    "book/mermaid-init.js",
+    "book/mermaid.min.js",
+    b.sources("book/src/**/*"),
+    -- Chapters include pack READMEs and the Lua runtime verbatim.
+    b.sources("packs/*/README.md"),
+    "crates/agentstacks/assets/runtime.lua",
+  },
+  run = { "sh", "-c", "mdbook build book && tar -czf $out -C book book" },
+  env = cargo_env,
+})
+
 b.test("lua-check-extensions", {
   inputs = { ext_lua, ext_manifests },
   run = { "airsl", "check", "extensions" },
