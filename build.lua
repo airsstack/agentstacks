@@ -1,4 +1,5 @@
--- Sidecar (option A): mirrors of cargo-make dod steps. cargo-make stays canonical.
+-- Canonical gate (option C): the Definition of Done. `cargo make dod` mirrors
+-- these targets as the non-blocking watcher.
 -- lua task: gates (fingerprint, text, api-0, pin) plus the airsl check/test
 -- lanes, all as Lua under airsl. Lanes share helpers and input lists; gates
 -- stay explicit, one block each.

@@ -134,11 +134,14 @@ renames, hook table and text rules are in
 
 ## Commands
 
-These run today. The workspace uses the airsstack gate shared by every Rust project
+These run today. The gate is `buildl test`
+(`cargo install buildl-cli --version 0.3.1`); `cargo-make` stays for the
+non-blocking mirror and the scoped tasks below
 (`cargo install --locked cargo-make cargo-deny`):
 
 ```bash
-cargo make dod                 # Definition of Done: fmt-check, clippy, rustdoc, tests, doctests, lua (warnings = errors)
+buildl test                    # Definition of Done: fmt-check, clippy, rustdoc, tests, doctests, lua (warnings = errors)
+cargo make dod                 # the old runner, now the non-blocking CI mirror
 cargo make dod-crate <crate>   # the five cargo steps scoped with -p (no lua)
 cargo make fmt                 # rewrite formatting (clippy-fix is the other task that edits sources)
 cargo make deny                # cargo-deny; deliberately not part of dod
@@ -151,11 +154,11 @@ cargo make lua                 # airsl check + airsl test over extensions/ and p
 cargo test -p <crate> <path::to::test> [-- --exact]   # one test
 ```
 
-CI runs `cargo make dod`, `cargo make claudevs-check`, `cargo deny check`, and the `installers`,
-`book`, `opencode-check` and `musecode-check` jobs on push to `main`, on pull requests and on manual
-dispatch.
+CI runs `buildl test`, `cargo make claudevs-check`, `cargo deny check`, and the `installers`,
+`book`, `opencode-check`, `musecode-check` and non-blocking `cargo make dod` mirror jobs on
+push to `main`, on pull requests and on manual dispatch.
 
-A run short of `cargo make dod` counts as iteration, not a green result. The source of truth for the
+A run short of `buildl test` counts as iteration, not a green result. The source of truth for the
 gate is the `guideline-rust-guidelines` skill. Workspace lints: `unsafe_code =
 "forbid"`, `unwrap_used` denied, pedantic + nursery clippy. `dist-workspace.toml` sets
 `aarch64-apple-darwin = "macos-15"` under `[dist.github-custom-runners]`, and `smoke.yml` uses the

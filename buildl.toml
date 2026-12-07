@@ -4,7 +4,8 @@ entry = "build.lua"
 out = "out"
 config = 1
 
-# Sidecar (option A): cargo-make stays canonical; these targets mirror dod steps.
+# Canonical gate (option C): `buildl test` is the Definition of Done.
+# `cargo make dod` mirrors it as the non-blocking watcher.
 # No plugins: plain cargo/airsl commands, no network, nothing to fetch.
 [ceiling]
 proc.run = ["cargo", "rustc", "airsl", "git", "mdbook", "mdbook-mermaid", "sh", "tar"]
