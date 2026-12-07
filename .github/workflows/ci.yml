@@ -109,10 +109,11 @@ jobs:
       - name: Cache cargo registry and target dir
         uses: Swatinem/rust-cache@v2
 
+      # The binary lives in the `buildl-cli` crate (`buildl` is its library).
       # Pinned to the version the sidecar was proven on; bump together with
       # the local toolchain and the airsl pin below.
       - name: Install buildl
-        run: cargo install buildl --version 0.3.1
+        run: cargo install buildl-cli --version 0.3.1
 
       # Same pinned copy as in `dod`: the runtime tests fail, not skip, without
       # it (AGENTSTACKS_REQUIRE_AIRSL below). Adds one install to the airsl pin
