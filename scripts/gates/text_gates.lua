@@ -103,7 +103,7 @@ end
 -- Gate 3: no unprefixed journal names in packs/journal/*.md. Matches inside a
 -- "# " comment line or in journal-curator-review.md are quoted references,
 -- not pack items, so they are filtered before the verdict.
-local gate3_source = 'journal-(capture|curator|note|recall|link|review|setup)'
+local gate3_source = 'journal-(capture|curator|note|recall|helped|link|review|setup)'
 local gate3 = regex.compile(gate3_source)
 local gate3_filter = regex.compile([[:[0-9]+:# |journal-curator-review\.md]])
 local left3 = {}
