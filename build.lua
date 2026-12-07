@@ -1,6 +1,6 @@
 -- Sidecar (option A): mirrors of cargo-make dod steps. cargo-make stays canonical.
--- Pilot: fmt-check, clippy, lua-check-extensions. Full lua task (fingerprint,
--- text gates, pin gate) and doc/test/test-doc follow once the pilot is green.
+-- lua shell half: the fingerprint gate runs here; the text gates, api-0 and
+-- pin gates still follow.
 local b = buildl
 
 local cargo_env = { HOME = "unkeyed", PATH = "unkeyed" }
@@ -48,6 +48,28 @@ b.target("book.tgz", {
 b.test("lua-check-extensions", {
   inputs = { ext_lua, ext_manifests },
   run = { "airsl", "check", "extensions" },
+  env = cargo_env,
+})
+
+-- The fingerprint gate: packs/sdlc/scripts/fingerprint.sh must print exactly
+-- what lib/fingerprint.lua computes. Same 8 literals as the `lua` task in
+-- Makefile.toml. The gate itself is Lua under airsl; fixtures go in a fixed
+-- sandbox-relative directory, removed with the action's directory.
+b.test("fingerprint", {
+  inputs = {
+    "packs/sdlc/scripts/fingerprint.sh",
+    "packs/sdlc/scripts/fingerprint_gate.lua",
+  },
+  run = {
+    "airsl", "run", "--policy", "confined",
+    "--allow-read", ".", "--allow-write", ".",
+    "--allow-exec", "sh", "--allow-exec", "ln",
+    "--allow-exec", "awk", "--allow-exec", "cut",
+    "--allow-exec", "sha256sum", "--allow-exec", "shasum",
+    "--allow-env", "PATH",
+    "packs/sdlc/scripts/fingerprint_gate.lua",
+    "packs/sdlc/scripts/fingerprint.sh", "fp-fixtures",
+  },
   env = cargo_env,
 })
 
