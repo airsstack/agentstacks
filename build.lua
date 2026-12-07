@@ -1,6 +1,6 @@
 -- Sidecar (option A): mirrors of cargo-make dod steps. cargo-make stays canonical.
--- lua shell half: the fingerprint gate runs here; the text gates, api-0 and
--- pin gates still follow.
+-- lua gates (fingerprint, text, api-0, pin) run here as Lua under airsl; the
+-- airsl check/test lanes still follow.
 local b = buildl
 
 local cargo_env = { HOME = "unkeyed", PATH = "unkeyed" }
@@ -70,6 +70,48 @@ b.test("fingerprint", {
     "packs/sdlc/scripts/fingerprint_gate.lua",
     "packs/sdlc/scripts/fingerprint.sh", "fp-fixtures",
   },
+  env = cargo_env,
+})
+
+-- The pack text gates: plain-text packs hold no plugin syntax, no
+-- plugin-qualified names, and no bare or tool-specific names. A Lua scan of
+-- packs/; same 4 verdicts as the `lua` task in Makefile.toml.
+b.test("text-gates", {
+  inputs = { "scripts/gates/text_gates.lua", b.sources("packs/**/*") },
+  run = { "airsl", "run", "--policy", "confined", "--allow-read", ".", "--allow-exec", "grep", "scripts/gates/text_gates.lua" },
+  env = cargo_env,
+})
+
+-- The api-0 gate: version-0 text stays only on the exact allowlist. A Lua
+-- walk of the same roots git grep covers; the sandbox holds no repository,
+-- so ignored build output never becomes an input.
+b.test("api-0-gate", {
+  inputs = {
+    "scripts/gates/api_zero.lua",
+    "README.md",
+    "CLAUDE.md",
+    "RELEASING.md",
+    "book/book.toml",
+    "book/mermaid-init.js",
+    "book/mermaid.min.js",
+    b.sources("book/src/**/*"),
+    b.sources("crates/**/*"),
+    b.sources("extensions/**/*"),
+    b.sources("packs/**/*"),
+  },
+  run = { "airsl", "run", "--policy", "confined", "--allow-read", ".", "--allow-exec", "grep", "scripts/gates/api_zero.lua" },
+  env = cargo_env,
+})
+
+-- The airsl pin gate: every workflow job that installs airsl names one
+-- version and one hash. A Lua scan of the two workflow files.
+b.test("pin-gate", {
+  inputs = {
+    "scripts/gates/pin.lua",
+    ".github/workflows/ci.yml",
+    ".github/workflows/release-artifact.yml",
+  },
+  run = { "airsl", "run", "--policy", "confined", "--allow-read", ".", "scripts/gates/pin.lua" },
   env = cargo_env,
 })
 
