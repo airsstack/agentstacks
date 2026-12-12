@@ -589,10 +589,10 @@ async function s7(proj) {
         env: clientEnv,
       });
     const one = await client("hello");
-    assert(one.code === 0, `client 1 exited ${one.code}: ${clip(one.stderr)}`);
+    assert(one.code === 0, `client 1 exited ${one.code}: stdout=${clip(one.stdout)} stderr=${clip(one.stderr)}`);
     const session = sessionId(one.stdout);
     const two = await client("again", "--session", session);
-    assert(two.code === 0, `client 2 exited ${two.code}: ${clip(two.stderr)}`);
+    assert(two.code === 0, `client 2 exited ${two.code}: stdout=${clip(two.stdout)} stderr=${clip(two.stderr)}`);
 
     const reqs = chatRequests(mock.log);
     const users = userMessages(reqs[reqs.length - 1]);
