@@ -13,9 +13,10 @@ hooks and rules, distributed as versioned packs through per-tool Lua extensions.
 Install the gate tools once: `cargo install --locked cargo-make cargo-deny`
 (plus the `airsl` binary on PATH for the Lua step).
 
-- `cargo make dod` — the Definition of Done: fmt-check, clippy, rustdoc, tests,
+- `buildl test` — the Definition of Done: fmt-check, clippy, rustdoc, tests,
   doctests and the Lua gates, all with warnings as errors. This is the gate; a
-  shorter run counts as iteration, not a green result.
+  shorter run counts as iteration, not a green result. `cargo make dod` mirrors
+  it as the non-blocking watcher.
 - `cargo make dod-crate <crate>` — the five cargo steps of the gate scoped to
   one crate (no Lua step).
 - `cargo make fmt` — rewrite formatting (`clippy-fix` also edits sources).

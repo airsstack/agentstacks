@@ -15,6 +15,7 @@
 
 use std::sync::Arc;
 
+use airsl::description::{Function, LuaType, ModuleDescription};
 use airsl::mlua::{self, Lua, Table, Value};
 use airsl::{HostModule, InstallContext, ModuleName};
 
@@ -63,6 +64,55 @@ impl HostModule for AgentstacksModule {
             module: NAME.to_owned(),
             reason: error.to_string(),
         })
+    }
+
+    fn describe(&self) -> airsl::Result<ModuleDescription> {
+        ModuleDescription::builder("The tool-neutral plan operations an extension proposes with.")
+            .function(
+                Function::new("on", "Registers a handler for an extension event.")
+                    .variadic(LuaType::ANY, "Forwarded to airsstack.ext.on.")
+                    .returns(LuaType::NIL),
+            )
+            .function(
+                Function::new("require", "Loads a Lua file from the extension.")
+                    .param(
+                        "path",
+                        LuaType::STRING,
+                        "Extension-relative path of the file.",
+                    )
+                    .returns(LuaType::ANY),
+            )
+            .function(
+                Function::new("write", "Proposes writing a file.")
+                    .param("argument", LuaType::TABLE, "The write proposal.")
+                    .returns(LuaType::NIL),
+            )
+            .function(
+                Function::new("copy", "Proposes copying a file.")
+                    .param("argument", LuaType::TABLE, "The copy proposal.")
+                    .returns(LuaType::NIL),
+            )
+            .function(
+                Function::new("skip", "Proposes skipping an item with a reason.")
+                    .param("argument", LuaType::TABLE, "The skip proposal.")
+                    .returns(LuaType::NIL),
+            )
+            .function(
+                Function::new("require_binary", "Proposes requiring a binary on PATH.")
+                    .param("argument", LuaType::TABLE, "The requirement proposal.")
+                    .returns(LuaType::NIL),
+            )
+            .function(
+                Function::new("read", "Reads a file the extension declared.")
+                    .param("argument", LuaType::ANY, "The path, as written.")
+                    .returns(LuaType::optional(LuaType::STRING)),
+            )
+            .field(
+                "json",
+                LuaType::TABLE,
+                "Helper namespace holding json.edit.",
+            )
+            .build()
     }
 }
 

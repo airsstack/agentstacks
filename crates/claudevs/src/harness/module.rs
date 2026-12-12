@@ -42,6 +42,7 @@
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
+use airsl::description::{Function, LuaType, ModuleDescription};
 use airsl::mlua;
 use airsl::mlua::LuaSerdeExt as _;
 use airsl::{HostModule, InstallContext};
@@ -349,6 +350,67 @@ impl HostModule for TModule {
         install_script(lua, table, &self.plugin_dir, &self.projects)?;
         install_skill_command(lua, table, &self.plugin_dir)?;
         install_json(lua, table, &self.plugin_dir, &self.projects)
+    }
+
+    fn describe(&self) -> airsl::Result<ModuleDescription> {
+        ModuleDescription::builder("The harness handle a fixture case drives.")
+            .function(
+                Function::new("fixture", "Copies a fixture into a fresh project.")
+                    .param("name", LuaType::STRING, "The fixture to copy.")
+                    .returns(LuaType::STRING),
+            )
+            .function(
+                Function::new("project", "Creates an empty project.").returns(LuaType::STRING),
+            )
+            .function(
+                Function::new(
+                    "apply_fixture",
+                    "Overlays a fixture onto a project directory.",
+                )
+                .param("name", LuaType::STRING, "The fixture to overlay.")
+                .param(
+                    "dir",
+                    LuaType::STRING,
+                    "The project directory to write into.",
+                )
+                .returns(LuaType::NIL),
+            )
+            .function(
+                Function::new("hook", "Runs one hook handler and observes what it does.")
+                    .param(
+                        "reference",
+                        LuaType::STRING,
+                        "An event name or unique substring.",
+                    )
+                    .optional("payload", LuaType::TABLE, "The payload overlay.")
+                    .returns(LuaType::TABLE),
+            )
+            .function(
+                Function::new("script", "Runs a command and captures what it does.")
+                    .param(
+                        "argv",
+                        LuaType::array(LuaType::STRING),
+                        "The program and its arguments.",
+                    )
+                    .optional(
+                        "opts",
+                        LuaType::TABLE,
+                        "Working directory, input and environment.",
+                    )
+                    .returns(LuaType::TABLE),
+            )
+            .function(
+                Function::new("skill_command", "Reads a fenced command from a skill.")
+                    .param("skill", LuaType::STRING, "The skill to read.")
+                    .param("index", LuaType::INTEGER, "The 1-based command position.")
+                    .returns(LuaType::STRING),
+            )
+            .function(
+                Function::new("json", "Reads a JSON file into a Lua value.")
+                    .param("path", LuaType::STRING, "The file to read.")
+                    .returns(LuaType::ANY),
+            )
+            .build()
     }
 }
 

@@ -1,0 +1,15 @@
+[workspace]
+name = "agentstacks"
+entry = "build.lua"
+out = "out"
+config = 1
+
+# Canonical gate (option C): `buildl test` is the Definition of Done.
+# `cargo make dod` mirrors it as the non-blocking watcher.
+# No plugins: plain cargo/airsl commands, no network, nothing to fetch.
+[ceiling]
+proc.run = ["cargo", "rustc", "airsl", "git", "mdbook", "mdbook-mermaid", "sh", "tar"]
+env.read = ["HOME", "PATH", "RUSTDOCFLAGS"]
+env.unkeyed = ["HOME", "PATH"]
+fs.read = ["."]
+fs.write = ["out", ".buildl"]

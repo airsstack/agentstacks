@@ -42,9 +42,9 @@ dependencies = [
 
 [[package]]
 name = "airsl"
-version = "0.2.0"
+version = "0.3.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f3481011a34343bc27d4c7532a71f3e9654a6541780eee9525b8688e38a498e3"
+checksum = "efb96e15f7b6400f8e83f1d12be76ff5e43d11a65229f51af42d54da58d23a61"
 dependencies = [
  "globset",
  "jiff",

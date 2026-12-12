@@ -832,20 +832,18 @@ fn journal_session_lookup_is_per_tool() -> TestResult {
     Ok(())
 }
 
-/// The names pack text gate 4 keeps out of neutral pack text, read from its pattern in the
-/// `[tasks.lua]` table of `Makefile.toml`, so the rendered output is checked against the same list.
+/// The names pack text gate 4 keeps out of neutral pack text, read from its pattern in
+/// `scripts/gates/text_gates.lua`, so the rendered output is checked against the same list
+/// the canonical gate and the buildl sidecar both run.
 fn gate4_names() -> Result<Vec<String>, Box<dyn Error>> {
-    let makefile =
-        fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../Makefile.toml"))?;
-    let lua = make_task(&makefile, "lua")?;
-    let gate = &lua[lua
-        .find("# Gate 4")
-        .ok_or("[tasks.lua] has no `# Gate 4` block")?..];
-    let pattern = gate
-        .split_once("grep -rnE '")
-        .and_then(|(_, rest)| rest.split_once('\''))
+    let gates = fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts/gates/text_gates.lua"),
+    )?;
+    let pattern = gates
+        .split_once("gate4_source = [[")
+        .and_then(|(_, rest)| rest.split_once("]]"))
         .map(|(pattern, _)| pattern)
-        .ok_or("gate 4 has no `grep -rnE '<pattern>'`")?;
+        .ok_or("text_gates.lua has no `gate4_source = [[...]]`")?;
     Ok(literal_alternatives(pattern))
 }
 
@@ -993,9 +991,15 @@ fn the_lua_gate_tests_the_packs_and_is_part_of_dod() -> TestResult {
         runs_over_packs("airsl test"),
         "[tasks.lua] does not run `airsl test` over packs"
     );
-    for gate in 1..=4 {
-        let message = format!("pack text gate {gate}");
-        assert!(lua.contains(&message), "[tasks.lua] has no `{message}`");
+    // The gates live in one shared Lua file each: the canonical task and the
+    // buildl sidecar run the same implementations, so the task names the files.
+    for gate in [
+        "packs/sdlc/scripts/fingerprint_gate.lua",
+        "scripts/gates/text_gates.lua",
+        "scripts/gates/api_zero.lua",
+        "scripts/gates/pin.lua",
+    ] {
+        assert!(lua.contains(gate), "[tasks.lua] does not run `{gate}`");
     }
 
     let dod = make_task(&makefile, "dod")?;
