@@ -55,6 +55,14 @@ cargo install agentstacks-cli
 
 This route does not install airsl, which `plan` needs (0.1.5 or newer).
 
+### Integrate with an AI agent
+
+Paste this into any coding agent working in your project:
+
+```text
+I want to integrate this project with agentstacks: https://github.com/airsstack/agentstacks. Explore the repo first to learn how it works, then pick the tool and packs that fit this project, run agentstacks init, and show me the plan before applying anything.
+```
+
 ## Usage
 
 ```sh
